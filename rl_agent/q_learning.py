@@ -18,9 +18,9 @@ class QLearningAgent:
         action_count: int,
         alpha: float = 0.2,
         gamma: float = 0.95,
-        epsilon_start: float = 0.2,
+        epsilon_start: float = 0.8,
         epsilon_min: float = 0.02,
-        decay: float = 0.995,
+        decay: float = 0.999,
         seed: int | None = None,
     ) -> None:
         self.action_count = action_count

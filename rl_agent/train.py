@@ -11,7 +11,7 @@ from environment.environment import Environment
 from shared.constants import TASK_CATEGORIES
 from .encoding import ACTIONS, action_to_dict, encode_state
 from .q_learning import QLearningAgent
-from .reward import compute_reward, cost_unaware_reward
+from .reward import RewardConfig, compute_reward, cost_unaware_reward
 
 
 def train(
@@ -19,13 +19,14 @@ def train(
     seed: int = 42,
     alpha: float = 0.2,
     gamma: float = 0.95,
-    epsilon_start: float = 0.2,
+    epsilon_start: float = 0.8,
     epsilon_min: float = 0.02,
-    decay: float = 0.995,
+    decay: float = 0.999,
     out: str = "results",
     reward_name: str = "standard",
     tool_config: Dict[str, Dict[str, float]] | None = None,
     progress_every: int = 500,
+    reward_config: RewardConfig | None = None,
 ) -> tuple[QLearningAgent, list[Dict[str, float]]]:
     """Train on train-split tasks and write result artifacts."""
     output = Path(out)
@@ -40,7 +41,9 @@ def train(
         decay=decay,
         seed=seed,
     )
-    reward_fn = cost_unaware_reward if reward_name == "cost_unaware" else compute_reward
+    reward_fn = cost_unaware_reward if reward_name == "cost_unaware" else (
+        lambda info: compute_reward(info, reward_config or RewardConfig())
+    )
     log = []
 
     for episode in range(1, episodes + 1):
@@ -57,10 +60,7 @@ def train(
         while True:
             subtask = env.current_subtask()
             key = encode_state(state, subtask, retries_used)
-            if subtask is None:
-                action_index = ACTIONS.index("stop")
-            else:
-                action_index = agent.select_action(key, explore=True)
+            action_index = agent.select_action(key, explore=True)
             action = action_to_dict(action_index, subtask["input"] if subtask else None)
             if action.get("action_type") == "retry":
                 retries_used += 1
@@ -84,7 +84,7 @@ def train(
             if action.get("action_type") in ("clarify", "delegate"):
                 continue
 
-        success = bool(env.done and env.state["task_progress"] == 1.0)
+        success = bool(info.get("task_success", False) and info.get("reason") == "completed")
         row = {"episode": episode, "return": episode_return, "success": float(success),
                "cost": episode_cost, "time": episode_time, "steps": steps,
                "epsilon": agent.epsilon}
@@ -126,15 +126,18 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--alpha", type=float, default=0.2)
     parser.add_argument("--gamma", type=float, default=0.95)
-    parser.add_argument("--epsilon-start", dest="epsilon_start", type=float, default=0.2)
+    parser.add_argument("--epsilon-start", dest="epsilon_start", type=float, default=0.8)
     parser.add_argument("--epsilon-min", dest="epsilon_min", type=float, default=0.02)
-    parser.add_argument("--decay", type=float, default=0.995)
+    parser.add_argument("--decay", type=float, default=0.999)
     parser.add_argument("--out", default="results")
     parser.add_argument("--reward", choices=("standard", "cost_unaware"), default="standard")
+    parser.add_argument("--cost-penalty", type=float, default=RewardConfig().cost_penalty)
+    parser.add_argument("--time-penalty", type=float, default=RewardConfig().time_penalty)
     args = parser.parse_args()
     train(
         args.episodes, args.seed, args.alpha, args.gamma, args.epsilon_start,
         args.epsilon_min, args.decay, args.out, args.reward,
+        reward_config=RewardConfig(cost_penalty=args.cost_penalty, time_penalty=args.time_penalty),
     )
 
 

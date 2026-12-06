@@ -10,15 +10,18 @@ python -m rl_agent.train --episodes 5000 --seed 42 --out results
 python -m rl_agent.evaluate --tasks-per-category 50 --seeds 5 --q-table results/q_table.json --out results
 ```
 
+The standard reward defaults to cost penalty 10 and time penalty 2. Override with `--cost-penalty` and `--time-penalty` when training.
+
 ## State encoding
 
 `encode_state(state, subtask_hint, retries_used)` returns:
-`(subtask_kind, lookup_type, budget_bucket, uncertainty_bucket, last_reason, retries_used)`.
-It intentionally omits category/progress so the same subtask state transfers across task categories and multi-step orderings. Hint keys map to `math`, `lookup`, `structured`, or `none`; lookup inputs are categorized as `shared_lookup` or `web_only` from the visible query prefix, without encoding query text or an answer. Raw task IDs, operands, queries, keys, expected tools, and expected answers are never encoded.
+`(subtask_kind, query_word_count_bucket, budget_bucket, uncertainty_bucket, last_reason, last_failed_tool, retries_used)`.
+It intentionally omits category/progress and query content so subtask decisions transfer across task categories and multi-step orderings. Hint keys map to `math`, `lookup`, `structured`, or `none`; lookup word count is bucketed as short or long. A failed/incomplete/incorrect result records the tool name so the agent can learn to switch tools after an unsuccessful attempt. Raw task IDs, operands, query text, keys, expected tools, and expected answers are never encoded.
 
 ## Actions
 
 Actions are fixed and ordered: the four `tool:*` actions, then `retry`, `clarify`, `delegate`, and `stop`. `action_to_dict()` maps an action index to the shared environment dictionary.
+The learned agent is not auto-stopped at completion; it must choose `stop` itself. Training and evaluation do not use `valid_actions()` masking.
 
 ## Reward
 

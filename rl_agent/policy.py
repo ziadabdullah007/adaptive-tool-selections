@@ -21,11 +21,8 @@ class Policy:
         hint = current_subtask
         state_key = encode_state(state, hint, retries_used=state.get("_retries_used", 0))
         values = self.agent.q_values(state_key)
-        if current_subtask is None:
-            chosen = ACTIONS.index("stop")
-        else:
-            maximum = max(values)
-            chosen = values.index(maximum)
+        maximum = max(values)
+        chosen = values.index(maximum)
         ranked = sorted(
             [{"action": ACTIONS[i], "q_value": values[i]} for i in range(len(ACTIONS))],
             key=lambda row: (-row["q_value"], row["action"]),

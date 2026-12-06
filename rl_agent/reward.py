@@ -9,8 +9,8 @@ class RewardConfig:
 
     correct_subtask: float = 20.0
     completed_task: float = 100.0
-    cost_penalty: float = 2.0
-    time_penalty: float = 0.5
+    cost_penalty: float = 10.0
+    time_penalty: float = 2.0
     failure_penalty: float = 12.0
     incomplete_penalty: float = 10.0
     incorrect_penalty: float = 8.0

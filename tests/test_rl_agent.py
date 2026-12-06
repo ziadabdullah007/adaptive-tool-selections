@@ -11,6 +11,7 @@ from rl_agent.reward import RewardConfig, compute_reward, cost_unaware_reward
 from rl_agent.baselines import RandomAgent, RuleBasedAgent, CostUnawareAgent
 from rl_agent.train import train
 from rl_agent.evaluate import generate_tasks, run_episode
+from rl_agent.policy import Policy
 
 
 class RLAgentTests(unittest.TestCase):
@@ -29,7 +30,7 @@ class RLAgentTests(unittest.TestCase):
         hint = {"input": {"expression": "2 * 3"}}
         key = encode_state(self.state(), hint, 0)
         self.assertEqual(key, encode_state(self.state(), copy.deepcopy(hint), 0))
-        self.assertEqual(len(key), 6)
+        self.assertEqual(len(key), 7)
         leaked = copy.deepcopy(self.state())
         leaked["task_id"] = 999
         leaked["previous_outcomes"] = [{"reason": "none", "expected_tool": "calculator",
@@ -47,9 +48,31 @@ class RLAgentTests(unittest.TestCase):
         test_state["task_category"] = "information_retrieval"
         self.assertEqual(encode_state(train_state, lookup, 0),
                          encode_state(test_state, lookup, 0))
-        web_lookup = {"input": {"query": "demo weather"}}
-        self.assertNotEqual(encode_state(train_state, lookup, 0),
-                            encode_state(train_state, web_lookup, 0))
+        after_success = copy.deepcopy(train_state)
+        after_success["task_progress"] = 1.0
+        after_success["uncertainty"] = 0.02
+        after_success["previous_outcomes"] = [
+            {"reason": "correct", "result": {"tool_name": "database"}}
+        ]
+        initial = copy.deepcopy(train_state)
+        initial["task_progress"] = 0.0
+        self.assertEqual(encode_state(initial, lookup, 0),
+                         encode_state(after_success, lookup, 0))
+        demo_lookup = {"input": {"query": "demo weather"}}
+        unrelated_query = {"input": {"query": "rain clouds"}}
+        self.assertEqual(encode_state(train_state, demo_lookup, 0),
+                         encode_state(train_state, unrelated_query, 0))
+        long_query = {"input": {"query": "a much longer query phrase"}}
+        self.assertNotEqual(encode_state(train_state, demo_lookup, 0),
+                            encode_state(train_state, long_query, 0))
+        failed_state = copy.deepcopy(train_state)
+        failed_state["previous_outcomes"] = [
+            {"reason": "incorrect", "result": {"tool_name": "retriever"},
+             "expected_tool": "web_search", "expected": "hidden"}
+        ]
+        failed_key = encode_state(failed_state, lookup, 0)
+        self.assertEqual(failed_key[-2], "retriever")
+        self.assertNotEqual(encode_state(train_state, lookup, 0), failed_key)
 
     def test_q_update_and_terminal(self):
         agent = QLearningAgent(2, alpha=0.5, gamma=0.9, epsilon_start=0.0, seed=1)
@@ -157,7 +180,7 @@ class RLAgentTests(unittest.TestCase):
         fallback = agent.act(state, env)
         self.assertEqual(fallback["tool_name"], "web_search")
 
-    def test_completion_state_only_allows_stop_and_has_no_invalid_eval_action(self):
+    def test_learned_agent_does_not_get_an_automatic_stop(self):
         state = self.state()
         state["task_progress"] = 1.0
         self.assertEqual(ACTIONS[valid_actions(state)[0]], "stop")
@@ -165,6 +188,20 @@ class RLAgentTests(unittest.TestCase):
         agent = QLearningAgent(len(ACTIONS), epsilon_start=0.0, epsilon_min=0.0, seed=2)
         key = encode_state(self.state(), {"input": task["subtasks"][0]["input"]}, 0)
         agent.q_values(key)[ACTIONS.index("tool:calculator")] = 10.0
+        probe = Environment(
+            seed=101,
+            tool_config={"calculator": {"success_probability": 1.0, "failure_probability": 0.0,
+                                        "incomplete_probability": 0.0}},
+        )
+        probe_state = probe.reset(task=task)
+        probe_state, _, _, _ = probe.step({
+            "action_type": "tool", "tool_name": "calculator",
+            "input": probe.current_subtask()["input"],
+        })
+        completion_key = encode_state(probe_state, None, 0)
+        agent.q_values(completion_key)[ACTIONS.index("tool:calculator")] = 10.0
+        policy_action, _ = Policy(agent).act(probe_state, None)
+        self.assertEqual(policy_action["action_type"], "invalid")
         row = run_episode(
             agent,
             task,
@@ -172,8 +209,20 @@ class RLAgentTests(unittest.TestCase):
             tool_config={"calculator": {"success_probability": 1.0, "failure_probability": 0.0,
                                         "incomplete_probability": 0.0}},
         )
-        self.assertEqual(row["action_trace"], ["tool:calculator", "stop"])
-        self.assertEqual(row["invalid"], 0)
+        self.assertEqual(row["action_trace"][:2], ["tool:calculator", "invalid"])
+        self.assertGreaterEqual(row["invalid"], 1)
+
+    def test_training_does_not_mask_actions_after_completion(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(QLearningAgent, "select_action",
+                              return_value=ACTIONS.index("tool:calculator")):
+                _, log = train(episodes=1, seed=42, out=directory, progress_every=0,
+                               tool_config={"calculator": {"success_probability": 1.0,
+                                                          "failure_probability": 0.0,
+                                                          "incomplete_probability": 0.0}})
+        self.assertEqual(log[0]["steps"], 20)
+        self.assertEqual(log[0]["success"], 0.0)
 
     def test_small_training_beats_random_on_calculation(self):
         import tempfile

@@ -50,8 +50,6 @@ def run_episode(agent: object, task: Dict, env_seed: int, tool_config: Dict | No
         else:
             action = agent.act(state, env)
 
-        if subtask is None and hasattr(agent, "q_values"):
-            action = {"action_type": "stop"}
         action_trace.append(action.get("action_type", "invalid") + (
             ":" + str(action.get("tool_name")) if action.get("action_type") == "tool" else ""
         ))
@@ -70,7 +68,7 @@ def run_episode(agent: object, task: Dict, env_seed: int, tool_config: Dict | No
         if done:
             break
 
-    success = bool(state["task_progress"] == 1.0 and env.done)
+    success = bool(info.get("task_success", False) and info.get("reason") == "completed")
     return {"success": float(success), "return": standard_return, "cost": cost,
             "time": elapsed, "steps": steps, "invalid": invalid_actions,
             "failure_incomplete": failures, "category": task["task_category"],
@@ -172,31 +170,34 @@ def main() -> None:
     for row in comparison_rows:
         lines.append("| " + " | ".join(str(row[key]) for key in row.keys()) + " |")
     lines.extend(["", "## Robustness / adaptivity", "",
-                  "| Scenario | Learned lookup tool |", "|---|---|"])
+                  "| Scenario | Query-length bucket | Q retriever | Q web_search | Choice |",
+                  "|---|---|---:|---:|---|"])
 
     robustness = []
     scenarios = {
         "default": None,
-        "unreliable_retriever": {"retriever": {"failure_probability": 0.5, "success_probability": 0.5}},
-        "expensive_web_search": {"web_search": {"cost": 2.0, "delay": 3.0}},
+        "unreliable_retriever": {"retriever": {"failure_probability": 0.65, "success_probability": 0.35}},
+        "expensive_web_search": {"web_search": {"cost": 10.0, "delay": 10.0}},
     }
     for name, config in scenarios.items():
-        scenario_agent, _ = train(episodes=3000, seed=314, out=str(output / "robustness" / name),
+        scenario_agent, _ = train(episodes=3500, seed=314, out=str(output / "robustness" / name),
                                   tool_config=config, progress_every=0)
-        lookup_hint = {"input": {"query": "capital of Egypt"}}
-        key = encode_state({"task_category": "information_retrieval", "task_progress": 0.0,
-                            "remaining_budget": 10.0, "uncertainty": 1.0,
-                            "previous_outcomes": []}, lookup_hint, 0)
-        q_values = scenario_agent.q_values(key)
-        lookup_indices = [ACTIONS.index("tool:retriever"), ACTIONS.index("tool:web_search")]
-        chosen = max(lookup_indices, key=lambda index: q_values[index])
-        tool = ACTIONS[chosen].split(":", 1)[1]
-        lines.append(f"| {name} | {tool} |")
-        robustness.append({"scenario": name, "query_type": "shared_lookup",
-                           "lookup_tool": tool, "selection_scope": "retriever_vs_web_search"})
+        for bucket, query in (("short", "blue mist"), ("long", "blue mist forms")):
+            lookup_hint = {"input": {"query": query}}
+            key = encode_state({"task_category": "information_retrieval", "task_progress": 0.0,
+                                "remaining_budget": 10.0, "uncertainty": 1.0,
+                                "previous_outcomes": []}, lookup_hint, 0)
+            q_values = scenario_agent.q_values(key)
+            retriever_q = q_values[ACTIONS.index("tool:retriever")]
+            web_q = q_values[ACTIONS.index("tool:web_search")]
+            tool = "retriever" if retriever_q >= web_q else "web_search"
+            lines.append(f"| {name} | {bucket} | {retriever_q:.3f} | {web_q:.3f} | {tool} |")
+            robustness.append({"scenario": name, "query_word_count_bucket": bucket,
+                               "lookup_tool": tool, "retriever_q": retriever_q,
+                               "web_search_q": web_q, "selection_scope": "retriever_vs_web_search"})
 
-    lines.extend(["", "Lookup choices rank only the two lookup-capable tools (`retriever` and `web_search`);",
-                  "the query is the shared-lookup fixture `capital of Egypt`."])
+    lines.extend(["", "Values are Q-values for generic short/long word-count buckets; query contents are not encoded.",
+                  "The reported choice is the higher-Q lookup tool (retriever or web_search)."])
     (output / "comparison.md").write_text("\n".join(lines), encoding="utf-8")
     (output / "results.json").write_text(json.dumps({"comparison": combined, "robustness": robustness},
                                                      indent=2, default=lambda value: value), encoding="utf-8")
