@@ -1,0 +1,193 @@
+"""Fair held-out evaluation and robustness experiments."""
+import argparse
+import csv
+import json
+import math
+import random
+import statistics
+from copy import deepcopy
+from pathlib import Path
+from typing import Dict, Iterable, List
+
+from environment.environment import Environment
+from environment.task_generator import TaskGenerator
+from shared.constants import TASK_CATEGORIES
+from .baselines import CostUnawareAgent, RandomAgent, RuleBasedAgent
+from .encoding import ACTIONS, action_to_dict, encode_state
+from .q_learning import QLearningAgent
+from .reward import compute_reward
+from .train import train
+
+
+def generate_tasks(split: str, tasks_per_category: int = 50, seed: int = 2026) -> List[Dict]:
+    generator = TaskGenerator(seed)
+    return [generator.generate(category, split)
+            for category in TASK_CATEGORIES
+            for _ in range(tasks_per_category)]
+
+
+def run_episode(agent: object, task: Dict, env_seed: int, tool_config: Dict | None = None) -> Dict:
+    env = Environment(seed=env_seed, tool_config=tool_config, reward_fn=compute_reward)
+    state = env.reset(task=deepcopy(task), split=task["split"])
+    agent.reset() if hasattr(agent, "reset") else None
+    retries_used = 0
+    standard_return = 0.0
+    cost = 0.0
+    elapsed = 0.0
+    steps = 0
+    invalid_actions = 0
+    failures = 0
+
+    while True:
+        subtask = env.current_subtask()
+        if hasattr(agent, "q_values"):
+            key = encode_state(state, subtask, retries_used)
+            action_index = agent.select_action(key, explore=False)
+            action = action_to_dict(action_index, subtask["input"] if subtask else None)
+        else:
+            action = agent.act(state, env)
+
+        if action.get("action_type") == "retry":
+            retries_used += 1
+        elif action.get("action_type") == "tool":
+            retries_used = 0
+        state, _, done, info = env.step(action)
+        info["action_type"] = action["action_type"]
+        standard_return += compute_reward(info)
+        cost += float(info["execution_cost"])
+        elapsed += float(info["execution_time"])
+        steps += 1
+        invalid_actions += int(bool(info["invalid"]))
+        failures += int(info["reason"] in ("failed", "incomplete"))
+        if done:
+            break
+
+    success = bool(state["task_progress"] == 1.0 and env.done)
+    return {"success": float(success), "return": standard_return, "cost": cost,
+            "time": elapsed, "steps": steps, "invalid": invalid_actions,
+            "failure_incomplete": failures, "category": task["task_category"]}
+
+
+def evaluate_agents(
+    agents: Dict[str, object],
+    tasks: List[Dict],
+    repeated_seeds: Iterable[int],
+    tool_config: Dict | None = None,
+) -> Dict:
+    per_seed = {name: [] for name in agents}
+    for repetition, seed in enumerate(repeated_seeds):
+        for name, agent_template in agents.items():
+            rows = []
+            for episode, task in enumerate(tasks):
+                import copy
+                agent = copy.deepcopy(agent_template)
+                rows.append(run_episode(agent, task, env_seed=seed * 100000 + episode, tool_config=tool_config))
+            per_seed[name].append(rows)
+
+    report = {}
+    metrics = ("success", "return", "cost", "time", "steps", "invalid", "failure_incomplete")
+    for name, seed_rows in per_seed.items():
+        aggregate = {}
+        seed_summaries = []
+        for rows in seed_rows:
+            seed_summaries.append({metric: statistics.mean(row[metric] for row in rows) for metric in metrics})
+        aggregate["overall"] = {
+            metric: (statistics.mean(item[metric] for item in seed_summaries),
+                     statistics.pstdev(item[metric] for item in seed_summaries))
+            for metric in metrics
+        }
+        aggregate["categories"] = {}
+        for category in TASK_CATEGORIES:
+            category_summaries = []
+            for rows in seed_rows:
+                selected = [row for row in rows if row["category"] == category]
+                category_summaries.append({metric: statistics.mean(row[metric] for row in selected) for metric in metrics})
+            aggregate["categories"][category] = {
+                metric: (statistics.mean(item[metric] for item in category_summaries),
+                         statistics.pstdev(item[metric] for item in category_summaries))
+                for metric in metrics
+            }
+        report[name] = aggregate
+    return report
+
+
+def mean_std(value: tuple) -> str:
+    return f"{value[0]:.3f} +/- {value[1]:.3f}"
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Evaluate adaptive tool-selection policies")
+    parser.add_argument("--tasks-per-category", type=int, default=50)
+    parser.add_argument("--seeds", type=int, default=5)
+    parser.add_argument("--q-table", default="results/q_table.json")
+    parser.add_argument("--out", default="results")
+    args = parser.parse_args()
+    output = Path(args.out)
+    output.mkdir(parents=True, exist_ok=True)
+
+    q_table = Path(args.q_table)
+    if not q_table.exists():
+        print("No trained Q-table found; training a 3000-episode default policy...")
+        train(episodes=3000, seed=42, out=str(output), progress_every=1000)
+
+    learned = QLearningAgent(action_count=len(ACTIONS), epsilon_start=0.0, epsilon_min=0.0, seed=42)
+    learned.load(q_table)
+    learned.epsilon = 0.0
+    seeds = [1000 + i for i in range(args.seeds)]
+
+    combined = {}
+    for split in ("test", "train"):
+        tasks = generate_tasks(split, args.tasks_per_category)
+        agents = {
+            "learned": learned,
+            "random": RandomAgent(seed=9),
+            "rule_based": RuleBasedAgent(seed=9),
+            "cost_unaware": CostUnawareAgent(seed=9),
+        }
+        combined[split] = evaluate_agents(agents, tasks, seeds)
+
+    comparison_rows = []
+    for split, report in combined.items():
+        for agent_name, result in report.items():
+            row = {"split": split, "agent": agent_name}
+            row.update({metric: mean_std(result["overall"][metric])
+                        for metric in ("success", "return", "cost", "time", "steps", "invalid", "failure_incomplete")})
+            comparison_rows.append(row)
+    with (output / "comparison.csv").open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(comparison_rows[0].keys()))
+        writer.writeheader()
+        writer.writerows(comparison_rows)
+
+    lines = ["# Held-out comparison", "", "| Split | Agent | Success | Standard return | Cost | Time | Steps | Invalid rate | Failure/incomplete |",
+             "|---|---|---|---|---|---|---|---|---|"]
+    for row in comparison_rows:
+        lines.append("| " + " | ".join(str(row[key]) for key in row.keys()) + " |")
+    lines.extend(["", "## Robustness / adaptivity", "",
+                  "| Scenario | Learned lookup tool |", "|---|---|"])
+
+    robustness = []
+    scenarios = {
+        "default": None,
+        "unreliable_retriever": {"retriever": {"failure_probability": 0.5, "success_probability": 0.5}},
+        "expensive_web_search": {"web_search": {"cost": 2.0, "delay": 3.0}},
+    }
+    for name, config in scenarios.items():
+        scenario_agent, _ = train(episodes=3000, seed=314, out=str(output / "robustness" / name),
+                                  tool_config=config, progress_every=0)
+        lookup_hint = {"input": {"query": "capital of Egypt"}}
+        key = encode_state({"task_category": "information_retrieval", "task_progress": 0.0,
+                            "remaining_budget": 10.0, "uncertainty": 1.0,
+                            "previous_outcomes": []}, lookup_hint, 0)
+        chosen = scenario_agent.select_action(key, explore=False)
+        tool = ACTIONS[chosen].split(":", 1)[1] if ACTIONS[chosen].startswith("tool:") else ACTIONS[chosen]
+        lines.append(f"| {name} | {tool} |")
+        robustness.append({"scenario": name, "lookup_tool": tool})
+
+    (output / "comparison.md").write_text("\n".join(lines), encoding="utf-8")
+    (output / "results.json").write_text(json.dumps({"comparison": combined, "robustness": robustness},
+                                                     indent=2, default=lambda value: value), encoding="utf-8")
+    print((output / "comparison.md").read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    main()

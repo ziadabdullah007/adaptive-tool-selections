@@ -16,3 +16,7 @@ Create a feature branch (suggested `feature/team1-environment`), copy the files 
 
 ## Schema correction
 Action requires action_type only at the dictionary level; tool calls require tool_name and input at runtime. ToolResult includes the required incomplete flag. These proposed shared definitions still require all-team approval. Tests cover required/optional keys and result keys for all four tools.
+
+## Team 2
+
+The tabular Q-learning agent, baselines, training/evaluation CLI, policy API, and measured results are documented in [rl_agent/README.md](rl_agent/README.md). Final audit and results are in [docs/TEAM1_REVIEW.md](docs/TEAM1_REVIEW.md) and [docs/TEAM2_RESULTS.md](docs/TEAM2_RESULTS.md).

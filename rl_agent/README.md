@@ -1,0 +1,40 @@
+# Team 2 - RL Agent
+
+## Setup
+
+Use Python 3.9+ from the repository root. No external packages are required. Matplotlib is optional; plots are skipped when it is unavailable.
+
+```powershell
+python -m unittest discover -s tests -v
+python -m rl_agent.train --episodes 5000 --seed 42 --out results
+python -m rl_agent.evaluate --tasks-per-category 50 --seeds 5 --q-table results/q_table.json --out results
+```
+
+## State encoding
+
+`encode_state(state, subtask_hint, retries_used)` returns:
+`(task_category, completed_subtasks, subtask_kind, budget_bucket, uncertainty_bucket, last_reason, retries_used)`.
+It derives completed subtasks from task progress, maps hint keys to `math`, `lookup`, `structured`, or `none`, and buckets budget and uncertainty. Raw task IDs, operands, queries, keys, expected tools, and expected answers are never encoded.
+
+## Actions
+
+Actions are fixed and ordered: the four `tool:*` actions, then `retry`, `clarify`, `delegate`, and `stop`. `action_to_dict()` maps an action index to the shared environment dictionary.
+
+## Reward
+
+The standard reward gives strong completion bonuses and penalizes cost, virtual time, failures, incomplete or incorrect results, invalid actions, unnecessary control actions, and premature stopping. The cost-unaware reward uses the same coefficients except cost and time. Successful completion is worth substantially more than stopping or taking fewer actions.
+
+## Policy API
+
+```python
+policy = load_policy("results/q_table.json")
+action, info = policy.act(state, current_subtask)
+```
+
+`info` contains `encoded_state`, `q_values` keyed by action name, `chosen_action`, and `ranked_alternatives`. The policy is greedy and performs no learning or exploration. Team 3 should use this API rather than implement a competing policy.
+
+## Baselines
+
+- **RandomAgent**: uniformly random fixed action.
+- **RuleBasedAgent**: calculator for math, database for structured queries, retriever for lookup; one retry after a failed/incomplete/incorrect result; stop after the final subtask.
+- **CostUnawareAgent**: same retry and stop rules, but chooses the highest-quality lookup tool (retriever or web search) and ignores cost/time.
