@@ -1,4 +1,6 @@
 """Trained-policy integration API for Team 3."""
+from __future__ import annotations
+
 from typing import Any, Dict, Tuple
 
 from .encoding import ACTIONS, action_to_dict, encode_state
@@ -19,8 +21,11 @@ class Policy:
         hint = current_subtask
         state_key = encode_state(state, hint, retries_used=state.get("_retries_used", 0))
         values = self.agent.q_values(state_key)
-        maximum = max(values)
-        chosen = values.index(maximum)
+        if current_subtask is None:
+            chosen = ACTIONS.index("stop")
+        else:
+            maximum = max(values)
+            chosen = values.index(maximum)
         ranked = sorted(
             [{"action": ACTIONS[i], "q_value": values[i]} for i in range(len(ACTIONS))],
             key=lambda row: (-row["q_value"], row["action"]),

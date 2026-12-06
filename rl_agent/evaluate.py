@@ -1,9 +1,9 @@
 """Fair held-out evaluation and robustness experiments."""
+from __future__ import annotations
+
 import argparse
 import csv
 import json
-import math
-import random
 import statistics
 from copy import deepcopy
 from pathlib import Path
@@ -29,6 +29,8 @@ def generate_tasks(split: str, tasks_per_category: int = 50, seed: int = 2026) -
 def run_episode(agent: object, task: Dict, env_seed: int, tool_config: Dict | None = None) -> Dict:
     env = Environment(seed=env_seed, tool_config=tool_config, reward_fn=compute_reward)
     state = env.reset(task=deepcopy(task), split=task["split"])
+    if isinstance(agent, RandomAgent):
+        agent = RandomAgent(seed=env_seed)
     agent.reset() if hasattr(agent, "reset") else None
     retries_used = 0
     standard_return = 0.0
@@ -37,6 +39,7 @@ def run_episode(agent: object, task: Dict, env_seed: int, tool_config: Dict | No
     steps = 0
     invalid_actions = 0
     failures = 0
+    action_trace = []
 
     while True:
         subtask = env.current_subtask()
@@ -47,6 +50,11 @@ def run_episode(agent: object, task: Dict, env_seed: int, tool_config: Dict | No
         else:
             action = agent.act(state, env)
 
+        if subtask is None and hasattr(agent, "q_values"):
+            action = {"action_type": "stop"}
+        action_trace.append(action.get("action_type", "invalid") + (
+            ":" + str(action.get("tool_name")) if action.get("action_type") == "tool" else ""
+        ))
         if action.get("action_type") == "retry":
             retries_used += 1
         elif action.get("action_type") == "tool":
@@ -65,7 +73,8 @@ def run_episode(agent: object, task: Dict, env_seed: int, tool_config: Dict | No
     success = bool(state["task_progress"] == 1.0 and env.done)
     return {"success": float(success), "return": standard_return, "cost": cost,
             "time": elapsed, "steps": steps, "invalid": invalid_actions,
-            "failure_incomplete": failures, "category": task["task_category"]}
+            "failure_incomplete": failures, "category": task["task_category"],
+            "action_trace": action_trace}
 
 
 def evaluate_agents(
@@ -79,8 +88,7 @@ def evaluate_agents(
         for name, agent_template in agents.items():
             rows = []
             for episode, task in enumerate(tasks):
-                import copy
-                agent = copy.deepcopy(agent_template)
+                agent = deepcopy(agent_template)
                 rows.append(run_episode(agent, task, env_seed=seed * 100000 + episode, tool_config=tool_config))
             per_seed[name].append(rows)
 
@@ -147,10 +155,11 @@ def main() -> None:
         combined[split] = evaluate_agents(agents, tasks, seeds)
 
     comparison_rows = []
+    metric_names = {"invalid": "invalid_actions_per_episode"}
     for split, report in combined.items():
         for agent_name, result in report.items():
             row = {"split": split, "agent": agent_name}
-            row.update({metric: mean_std(result["overall"][metric])
+            row.update({metric_names.get(metric, metric): mean_std(result["overall"][metric])
                         for metric in ("success", "return", "cost", "time", "steps", "invalid", "failure_incomplete")})
             comparison_rows.append(row)
     with (output / "comparison.csv").open("w", newline="", encoding="utf-8") as handle:
@@ -158,7 +167,7 @@ def main() -> None:
         writer.writeheader()
         writer.writerows(comparison_rows)
 
-    lines = ["# Held-out comparison", "", "| Split | Agent | Success | Standard return | Cost | Time | Steps | Invalid rate | Failure/incomplete |",
+    lines = ["# Held-out comparison", "", "| Split | Agent | Success | Standard return | Cost | Time | Steps | Invalid actions per episode | Failure/incomplete |",
              "|---|---|---|---|---|---|---|---|---|"]
     for row in comparison_rows:
         lines.append("| " + " | ".join(str(row[key]) for key in row.keys()) + " |")
@@ -178,11 +187,16 @@ def main() -> None:
         key = encode_state({"task_category": "information_retrieval", "task_progress": 0.0,
                             "remaining_budget": 10.0, "uncertainty": 1.0,
                             "previous_outcomes": []}, lookup_hint, 0)
-        chosen = scenario_agent.select_action(key, explore=False)
-        tool = ACTIONS[chosen].split(":", 1)[1] if ACTIONS[chosen].startswith("tool:") else ACTIONS[chosen]
+        q_values = scenario_agent.q_values(key)
+        lookup_indices = [ACTIONS.index("tool:retriever"), ACTIONS.index("tool:web_search")]
+        chosen = max(lookup_indices, key=lambda index: q_values[index])
+        tool = ACTIONS[chosen].split(":", 1)[1]
         lines.append(f"| {name} | {tool} |")
-        robustness.append({"scenario": name, "lookup_tool": tool})
+        robustness.append({"scenario": name, "query_type": "shared_lookup",
+                           "lookup_tool": tool, "selection_scope": "retriever_vs_web_search"})
 
+    lines.extend(["", "Lookup choices rank only the two lookup-capable tools (`retriever` and `web_search`);",
+                  "the query is the shared-lookup fixture `capital of Egypt`."])
     (output / "comparison.md").write_text("\n".join(lines), encoding="utf-8")
     (output / "results.json").write_text(json.dumps({"comparison": combined, "robustness": robustness},
                                                      indent=2, default=lambda value: value), encoding="utf-8")

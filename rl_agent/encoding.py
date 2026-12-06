@@ -1,7 +1,9 @@
 """Discrete state and action encoding for the tabular RL agent."""
+from __future__ import annotations
+
 from typing import Any, Dict, Hashable, Iterable, Tuple
 
-from shared.constants import ACTION_TYPES, TOOL_NAMES
+from shared.constants import TOOL_NAMES
 
 
 ACTIONS = tuple(
@@ -15,19 +17,18 @@ def encode_state(
     subtask_hint: Dict[str, Any] | None,
     retries_used: int,
 ) -> Tuple[Hashable, ...]:
-    """Encode only non-identifying, discrete environment information."""
-    category = str(state.get("task_category", ""))
-    progress = float(state.get("task_progress", 0.0))
-    completed = max(0, min(3, int(round(progress * (3 if category == "multi_step" else 1)))))
-
+    """Encode observable subtask features, not task order or hidden labels."""
     hint = subtask_hint or {}
     hint_input = hint.get("input", hint)
+    lookup_type = "none"
     if not isinstance(hint_input, dict):
         kind = "none"
     elif "expression" in hint_input:
         kind = "math"
     elif "query" in hint_input:
         kind = "lookup"
+        query = str(hint_input["query"]).strip().lower()
+        lookup_type = "web_only" if query.startswith("demo ") else "shared_lookup"
     elif "operation" in hint_input or "key" in hint_input:
         kind = "structured"
     else:
@@ -47,7 +48,8 @@ def encode_state(
     allowed_reasons = {"none", "correct", "failed", "incomplete", "incorrect", "invalid", "budget", "premature_stop", "completed", "clarify", "delegate"}
     reason = reason if reason in allowed_reasons else "invalid"
 
-    return (category, completed, kind, budget_bucket, uncertainty_bucket, reason, min(int(retries_used), 3))
+    # Kind-centric states transfer across categories and multi-step orderings.
+    return (kind, lookup_type, budget_bucket, uncertainty_bucket, reason, min(int(retries_used), 3))
 
 
 def action_to_dict(action_index: int, subtask_input: Dict[str, Any] | None) -> Dict[str, Any]:
@@ -65,6 +67,8 @@ def action_to_dict(action_index: int, subtask_input: Dict[str, Any] | None) -> D
 
 def valid_actions(state: Dict[str, Any]) -> Tuple[int, ...]:
     """Return action indices currently legal according to the environment state."""
+    if float(state.get("task_progress", 0.0)) >= 1.0:
+        return (ACTIONS.index("stop"),)
     available = set(state.get("available_tools", TOOL_NAMES))
     indices = [ACTIONS.index(f"tool:{name}") for name in TOOL_NAMES if name in available]
     indices.extend([ACTIONS.index(name) for name in ("retry", "clarify", "delegate", "stop")])

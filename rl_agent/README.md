@@ -13,8 +13,8 @@ python -m rl_agent.evaluate --tasks-per-category 50 --seeds 5 --q-table results/
 ## State encoding
 
 `encode_state(state, subtask_hint, retries_used)` returns:
-`(task_category, completed_subtasks, subtask_kind, budget_bucket, uncertainty_bucket, last_reason, retries_used)`.
-It derives completed subtasks from task progress, maps hint keys to `math`, `lookup`, `structured`, or `none`, and buckets budget and uncertainty. Raw task IDs, operands, queries, keys, expected tools, and expected answers are never encoded.
+`(subtask_kind, lookup_type, budget_bucket, uncertainty_bucket, last_reason, retries_used)`.
+It intentionally omits category/progress so the same subtask state transfers across task categories and multi-step orderings. Hint keys map to `math`, `lookup`, `structured`, or `none`; lookup inputs are categorized as `shared_lookup` or `web_only` from the visible query prefix, without encoding query text or an answer. Raw task IDs, operands, queries, keys, expected tools, and expected answers are never encoded.
 
 ## Actions
 
@@ -37,4 +37,4 @@ action, info = policy.act(state, current_subtask)
 
 - **RandomAgent**: uniformly random fixed action.
 - **RuleBasedAgent**: calculator for math, database for structured queries, retriever for lookup; one retry after a failed/incomplete/incorrect result; stop after the final subtask.
-- **CostUnawareAgent**: same retry and stop rules, but chooses the highest-quality lookup tool (retriever or web search) and ignores cost/time.
+- **CostUnawareAgent**: chooses the lookup tool with the highest configured success probability, tries the other lookup tool after a failure, and ignores cost/time.

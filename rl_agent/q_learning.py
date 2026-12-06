@@ -1,4 +1,6 @@
 """Tabular Q-learning implementation."""
+from __future__ import annotations
+
 import json
 import random
 from pathlib import Path

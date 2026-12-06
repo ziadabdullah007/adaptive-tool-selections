@@ -1,4 +1,6 @@
 """Training pipeline for the tabular Q-learning agent."""
+from __future__ import annotations
+
 import argparse
 import csv
 import random
@@ -55,7 +57,10 @@ def train(
         while True:
             subtask = env.current_subtask()
             key = encode_state(state, subtask, retries_used)
-            action_index = agent.select_action(key, explore=True)
+            if subtask is None:
+                action_index = ACTIONS.index("stop")
+            else:
+                action_index = agent.select_action(key, explore=True)
             action = action_to_dict(action_index, subtask["input"] if subtask else None)
             if action.get("action_type") == "retry":
                 retries_used += 1

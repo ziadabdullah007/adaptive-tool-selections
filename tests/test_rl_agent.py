@@ -5,7 +5,7 @@ from pathlib import Path
 
 from environment.environment import Environment
 from environment.task_generator import TaskGenerator
-from rl_agent.encoding import ACTIONS, action_to_dict, encode_state
+from rl_agent.encoding import ACTIONS, action_to_dict, encode_state, valid_actions
 from rl_agent.q_learning import QLearningAgent
 from rl_agent.reward import RewardConfig, compute_reward, cost_unaware_reward
 from rl_agent.baselines import RandomAgent, RuleBasedAgent, CostUnawareAgent
@@ -29,7 +29,7 @@ class RLAgentTests(unittest.TestCase):
         hint = {"input": {"expression": "2 * 3"}}
         key = encode_state(self.state(), hint, 0)
         self.assertEqual(key, encode_state(self.state(), copy.deepcopy(hint), 0))
-        self.assertEqual(len(key), 7)
+        self.assertEqual(len(key), 6)
         leaked = copy.deepcopy(self.state())
         leaked["task_id"] = 999
         leaked["previous_outcomes"] = [{"reason": "none", "expected_tool": "calculator",
@@ -37,6 +37,19 @@ class RLAgentTests(unittest.TestCase):
         hint2 = {"input": {"expression": "9999 * 777"}}
         self.assertEqual(encode_state(self.state(), hint, 0),
                          encode_state(leaked, hint2, 0))
+
+    def test_multistep_order_transfers_kind_states(self):
+        lookup = {"input": {"query": "capital of Egypt"}}
+        train_state = self.state()
+        train_state["task_category"] = "multi_step"
+        train_state["task_progress"] = 2.0 / 3.0
+        test_state = self.state()
+        test_state["task_category"] = "information_retrieval"
+        self.assertEqual(encode_state(train_state, lookup, 0),
+                         encode_state(test_state, lookup, 0))
+        web_lookup = {"input": {"query": "demo weather"}}
+        self.assertNotEqual(encode_state(train_state, lookup, 0),
+                            encode_state(train_state, web_lookup, 0))
 
     def test_q_update_and_terminal(self):
         agent = QLearningAgent(2, alpha=0.5, gamma=0.9, epsilon_start=0.0, seed=1)
@@ -116,6 +129,51 @@ class RLAgentTests(unittest.TestCase):
                 if done:
                     break
             self.assertLessEqual(env.calls, env.max_steps)
+
+    def test_random_evaluation_episodes_use_distinct_random_streams(self):
+        task = TaskGenerator(7).generate("calculation", "train")
+        config = {"calculator": {"success_probability": 1.0, "failure_probability": 0.0,
+                                 "incomplete_probability": 0.0}}
+        first = run_episode(RandomAgent(seed=9), task, env_seed=101, tool_config=config)
+        second = run_episode(RandomAgent(seed=9), task, env_seed=102, tool_config=config)
+        self.assertNotEqual(first["action_trace"], second["action_trace"])
+
+    def test_cost_unaware_switches_to_lookup_fallback(self):
+        env = Environment(
+            seed=8,
+            tool_config={
+                "retriever": {"failure_probability": 0.4, "success_probability": 0.6,
+                              "incomplete_probability": 0.0},
+                "web_search": {"failure_probability": 0.5, "success_probability": 0.5,
+                               "incomplete_probability": 0.0},
+            },
+        )
+        state = env.reset(category="information_retrieval")
+        state["previous_outcomes"] = []
+        agent = CostUnawareAgent()
+        first = agent.act(state, env)
+        self.assertEqual(first["tool_name"], "retriever")
+        state, _, _, _ = env.step(first)
+        fallback = agent.act(state, env)
+        self.assertEqual(fallback["tool_name"], "web_search")
+
+    def test_completion_state_only_allows_stop_and_has_no_invalid_eval_action(self):
+        state = self.state()
+        state["task_progress"] = 1.0
+        self.assertEqual(ACTIONS[valid_actions(state)[0]], "stop")
+        task = TaskGenerator(7).generate("calculation", "train")
+        agent = QLearningAgent(len(ACTIONS), epsilon_start=0.0, epsilon_min=0.0, seed=2)
+        key = encode_state(self.state(), {"input": task["subtasks"][0]["input"]}, 0)
+        agent.q_values(key)[ACTIONS.index("tool:calculator")] = 10.0
+        row = run_episode(
+            agent,
+            task,
+            env_seed=101,
+            tool_config={"calculator": {"success_probability": 1.0, "failure_probability": 0.0,
+                                        "incomplete_probability": 0.0}},
+        )
+        self.assertEqual(row["action_trace"], ["tool:calculator", "stop"])
+        self.assertEqual(row["invalid"], 0)
 
     def test_small_training_beats_random_on_calculation(self):
         import tempfile
