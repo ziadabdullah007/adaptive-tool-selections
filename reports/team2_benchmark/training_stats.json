@@ -1,0 +1,18 @@
+{
+  "visited_states": 84,
+  "stored_states": 84,
+  "state_coverage": 1.0,
+  "visited_state_actions": 233,
+  "action_coverage": 0.34672619047619047,
+  "episodes": 5000,
+  "category_counts": {
+    "calculation": 985,
+    "information_retrieval": 2003,
+    "structured_query": 996,
+    "multi_step": 1016
+  },
+  "lookup_failures": {
+    "retriever": 105,
+    "web_search": 1395
+  }
+}

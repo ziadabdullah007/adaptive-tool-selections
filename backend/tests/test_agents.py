@@ -8,6 +8,7 @@ from app.agents.verification_agent import VerificationAgent
 from app.rl.policy import TabularRLPolicy
 from app.rl.environment import ToolSelectionEnvironment
 from app.tools.calculator import calculate
+from app.agents.tool_selection_agent import ToolSelectionAgent
 
 class NewArchitectureTests(unittest.TestCase):
     @patch('app.agents.planner_agent.generate_text')
@@ -16,6 +17,8 @@ class NewArchitectureTests(unittest.TestCase):
         plan=PlannerAgent().plan('Calculate 4 * 5 and then summarize the result')
         self.assertEqual(len(plan['subtasks']),2)
         self.assertTrue(all('tool' not in x for x in plan['subtasks']))
+        self.assertEqual(plan['subtasks'][0]['input'], plan['subtasks'][0]['goal'])
+        self.assertEqual(plan['subtasks'][0]['complexity'], 'normal')
         mock_generate.assert_called_once()
     def test_verification_tristate(self):
         v=VerificationAgent()
@@ -35,6 +38,29 @@ class NewArchitectureTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as d:
                 path=Path(d)/'policy.json';p.save(path);loaded=TabularRLPolicy.load(path)
                 self.assertEqual(loaded.algorithm,algorithm)
+
+    def test_saved_policies_select_specialized_tools(self):
+        project_root = Path(__file__).resolve().parents[2]
+        for algorithm in ("q_learning", "sarsa"):
+            policy = TabularRLPolicy.load(
+                project_root / "artifacts" / "models" / f"{algorithm}_policy.json"
+            )
+            selector = ToolSelectionAgent(policy, enable_shap=False)
+
+            selected, _, _ = selector.decide(
+                {"intent": "calculation", "complexity": "normal", "goal": "calculate", "input": "2+2"},
+                [],
+                remaining=1,
+            )
+            self.assertEqual(selected, "calculator")
+
+            selected, _, _ = selector.decide(
+                {"intent": "csv", "complexity": "normal", "goal": "analyze", "input": "summarize"},
+                [{"name": "data.csv", "path": "data.csv", "category": "csv"}],
+                remaining=1,
+            )
+            self.assertEqual(selected, "csv_analysis")
+
     def test_calculator(self): self.assertEqual(calculate('12*(3+2)')['output'],60)
 
 if __name__=='__main__': unittest.main()

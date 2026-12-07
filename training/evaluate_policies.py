@@ -1,37 +1,80 @@
 from __future__ import annotations
-import csv, json, random, sys
+
+import argparse
+import json
+import sys
 from pathlib import Path
-ROOT=Path(__file__).resolve().parents[1]
-sys.path.insert(0,str(ROOT/'backend'))
-from app.rl.policy import TabularRLPolicy, INTENTS
-from app.rl.environment import ToolSelectionEnvironment
-from app.evaluation.metrics import summarize_episode_results, paired_bootstrap_ci
 
-def evaluate_on_fixed_scenarios(policy, scenarios, seed):
-    env=ToolSelectionEnvironment(seed); rows=[]
-    for intent,has_csv,has_doc,remaining in scenarios:
-        rows.append(env.episode(policy,intent,has_csv,has_doc,remaining,train=False))
-    return rows
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT / "backend"))
 
-def main():
-    parser_seed=2026; rng=random.Random(parser_seed)
-    scenarios=[]
-    for _ in range(1000):
-        intent=rng.choice(INTENTS)
-        scenarios.append((intent,intent=='csv',intent=='document',rng.randint(1,3)))
-    policies={name:TabularRLPolicy.load(ROOT/'artifacts/models'/f'{name}_policy.json') for name in ('q_learning','sarsa')}
-    q_rows=evaluate_on_fixed_scenarios(policies['q_learning'],scenarios,seed=991)
-    s_rows=evaluate_on_fixed_scenarios(policies['sarsa'],scenarios,seed=991)
-    results={"q_learning":summarize_episode_results(q_rows),"sarsa":summarize_episode_results(s_rows),
-             "evaluation_design":"1,000 paired held-out episodes in the synthetic environment; identical task scenarios and environment seed for both policies."}
-    significance={"task_success_rate":paired_bootstrap_ci(q_rows,s_rows,'success'),
-                  "average_cumulative_reward":paired_bootstrap_ci(q_rows,s_rows,'reward')}
-    metrics=ROOT/'artifacts/metrics';metrics.mkdir(parents=True,exist_ok=True)
-    (metrics/'algorithm_comparison.json').write_text(json.dumps(results,indent=2),encoding='utf-8')
-    (metrics/'significance.json').write_text(json.dumps(significance,indent=2),encoding='utf-8')
-    with (metrics/'algorithm_comparison.csv').open('w',newline='',encoding='utf-8') as f:
-        writer=csv.DictWriter(f,fieldnames=['algorithm','episodes','task_success_rate','average_cumulative_reward','average_tool_calls']);writer.writeheader()
-        for name,vals in results.items():
-            if isinstance(vals,dict):writer.writerow({'algorithm':name,**vals})
-    print(json.dumps({'results':results,'significance':significance},indent=2))
-if __name__=='__main__':main()
+from app.evaluation.metrics import paired_bootstrap_ci
+from app.rl.policy import TabularRLPolicy
+from train_policies import ALGORITHMS, evaluate, generate_scenarios
+
+
+MODELS_DIR = PROJECT_ROOT / "artifacts" / "models"
+METRICS_DIR = PROJECT_ROOT / "artifacts" / "metrics"
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Evaluate saved Q-Learning and SARSA policies without retraining."
+    )
+    parser.add_argument("--episodes", type=int, default=2000)
+    parser.add_argument("--seed", type=int, default=2026)
+    args = parser.parse_args()
+
+    if args.episodes < 1:
+        parser.error("--episodes must be at least 1")
+
+    scenarios = generate_scenarios(args.episodes, args.seed)
+    evaluated = {}
+    raw_results = {}
+
+    for algorithm in ALGORITHMS:
+        model_path = MODELS_DIR / f"{algorithm}_policy.json"
+        policy = TabularRLPolicy.load(model_path)
+        metrics, rows = evaluate(
+            policy=policy,
+            scenarios=scenarios,
+            seed=args.seed + 20_000,
+        )
+        evaluated[algorithm] = metrics
+        raw_results[algorithm] = rows
+
+    significance = {
+        "task_success_rate": paired_bootstrap_ci(
+            raw_results["q_learning"], raw_results["sarsa"], "success"
+        ),
+        "average_cumulative_reward": paired_bootstrap_ci(
+            raw_results["q_learning"], raw_results["sarsa"], "reward"
+        ),
+    }
+
+    comparison = {
+        "experiment": "Adaptive Tool Selection - Saved Policy Evaluation",
+        "evaluation_episodes": args.episodes,
+        "seed": args.seed,
+        "evaluation_design": (
+            "Both saved policies were evaluated on the same held-out "
+            "synthetic scenarios using the same environment seed."
+        ),
+        "algorithms": evaluated,
+        "paired_bootstrap_significance": significance,
+    }
+
+    METRICS_DIR.mkdir(parents=True, exist_ok=True)
+    (METRICS_DIR / "saved_policy_evaluation.json").write_text(
+        json.dumps(comparison, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    (METRICS_DIR / "saved_policy_evaluation_details.json").write_text(
+        json.dumps(raw_results, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    print(json.dumps(comparison, indent=2, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

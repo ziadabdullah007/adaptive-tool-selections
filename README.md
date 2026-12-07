@@ -35,7 +35,7 @@ backend/app/
   schemas/            # API contracts
 frontend/src/         # React + TypeScript interface and components
 training/             # local offline policy training/evaluation scripts
-artifacts/            # generated locally by your training/evaluation runs (initially empty)
+artifacts/            # included trained policies + evaluation outputs; retraining is optional
 docs/                 # architecture, evaluation protocol, implementation status
 ```
 
@@ -55,9 +55,9 @@ Open **`backend/.env`** and enter your credentials. Do not put real keys in sour
 
 ```env
 LLM_PROVIDER=openai_compatible
-LLM_API_KEY=YOUR_LLM_API_KEY
-LLM_BASE_URL=https://api.openai.com/v1
-LLM_MODEL=gpt-4o-mini
+LLM_API_KEY=YOUR_PROVIDER_API_KEY
+LLM_BASE_URL=https://api.groq.com/openai/v1
+LLM_MODEL=YOUR_MODEL_ID_FROM_PROVIDER_CONSOLE
 ```
 
 For another OpenAI-compatible provider, keep the provider's API key, base URL, and model together in these same three variables. The base URL should be the provider's API root, normally ending in `/v1` (the application adds `/chat/completions`).
@@ -88,23 +88,18 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-Train both algorithms on your own machine (this command was not run as part of preparing this project):
+The ZIP includes trained Q-Learning and SARSA policy files in `artifacts/models/`. You can use them immediately. To retrain both policies locally and overwrite the included files:
 
 ```powershell
 python training\train_policies.py --episodes 20000 --seed 42
 ```
 
-The script creates/overwrites:
+The training script creates/overwrites the two policy files under `artifacts/models/` and writes training history, held-out evaluation metrics, and detailed evaluation records under `artifacts/metrics/`.
 
-- `artifacts/models/q_learning_policy.json`
-- `artifacts/models/sarsa_policy.json`
-- `artifacts/models/training_summary.json`
-- `artifacts/metrics/training_summary.json`
-
-Then run the held-out evaluation:
+To evaluate the saved policies without retraining (same held-out scenarios for both algorithms):
 
 ```powershell
-python training\evaluate_policies.py
+python training\evaluate_policies.py --episodes 2000 --seed 2026
 ```
 
 Evaluation outputs are written under `artifacts/metrics/`. These are synthetic-environment research metrics, not measured real-world task success.
@@ -135,8 +130,10 @@ Open http://localhost:5173. Keep both terminals running.
 
 ```powershell
 $env:PYTHONPATH = "$PWD\backend"
-pytest -q
+pytest -q backend\tests
 ```
+
+The backend test suite includes Planner, Verification, policy loading/selection, and API upload/run tests.
 
 ## Known research limitations
 
@@ -144,6 +141,5 @@ pytest -q
 - Document Q&A currently retrieves lexical evidence passages; it is not a full vector RAG implementation.
 - Live Web Search requires a Tavily key; LLM planning and LLM tool execution require the configured LLM endpoint.
 - RL training/evaluation uses a synthetic environment. Report its results as simulation results, not as real-world performance.
-- The active project contains one implementation only. Superseded Team 1/Team 2 snapshots, duplicate legacy runtimes, old Streamlit prototype, and historical generated policy/result copies were excluded to avoid duplicate code and conflicting artifacts.
-- Team research material that is not required by the active runtime is not bundled. Keep your original source archive separately if you need historical provenance.
+- The active application is the FastAPI + React implementation under `backend/` and `frontend/`. Superseded Team 1/Team 2 code snapshots, duplicate legacy runtimes, the old Streamlit prototype, and duplicate generated result copies are excluded from this clean package. Historical team reports and the Team 2 benchmark report are retained as research references.
 - No Streamlit or Docker is used by the active application.

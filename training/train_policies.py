@@ -5,8 +5,12 @@ import argparse
 import json
 import random
 import statistics
+import sys
 from pathlib import Path
 from typing import Any
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT / "backend"))
 
 from app.rl.policy import TabularRLPolicy
 from app.rl.environment import ToolSelectionEnvironment
@@ -15,8 +19,6 @@ from app.rl.environment import ToolSelectionEnvironment
 # ============================================================
 # 1. PROJECT PATHS
 # ============================================================
-
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 MODELS_DIR = PROJECT_ROOT / "artifacts" / "models"
 METRICS_DIR = PROJECT_ROOT / "artifacts" / "metrics"
