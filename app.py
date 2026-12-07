@@ -2,15 +2,21 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import sys
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+SRC = ROOT / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
 
 import streamlit as st
 
 from runtime.agent import AdaptiveToolAgent
 from runtime.rl_training import TabularAgent, train_both
 
-ROOT = Path(__file__).resolve().parent
-ARTIFACTS = ROOT / "artifacts"
+ARTIFACTS = ROOT / "artifacts" / "models"
+METRICS = ROOT / "artifacts" / "metrics"
 
 st.set_page_config(page_title="Adaptive Tool Selection", page_icon="🧠", layout="wide")
 st.title("Adaptive Tool Selection for Intelligent AI Agents")
@@ -31,6 +37,8 @@ if not (ARTIFACTS / "q_learning_policy.json").exists() or not (ARTIFACTS / "sars
     if st.button("Train Q-Learning and SARSA policies"):
         with st.spinner("Training both policies..."):
             summary = train_both(ARTIFACTS, episodes=12000, seed=42)
+            METRICS.mkdir(parents=True, exist_ok=True)
+            (METRICS / "training_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
         st.success("Training completed.")
         st.json(summary)
     st.stop()
@@ -98,7 +106,7 @@ with monitor:
 
 with evaluation:
     st.subheader("Training artifacts")
-    summary_file = ARTIFACTS / "training_summary.json"
+    summary_file = METRICS / "training_summary.json"
     if summary_file.exists():
         summary = json.loads(summary_file.read_text(encoding="utf-8"))
         st.json(summary)
@@ -107,7 +115,7 @@ with evaluation:
     c1.metric("Algorithm", "Q-Learning" if algorithm == "q_learning" else "SARSA")
     c2.metric("Training episodes", selected_summary.get("episodes", "—"))
     c3.metric("Visited states", selected_summary.get("visited_states", "—"))
-    comparison_file = ARTIFACTS / "algorithm_comparison.json"
+    comparison_file = METRICS / "algorithm_comparison.json"
     if comparison_file.exists():
         comparison = json.loads(comparison_file.read_text(encoding="utf-8"))
         st.markdown("**Held-out synthetic evaluation (1,000 episodes per policy)**")
@@ -116,6 +124,8 @@ with evaluation:
     if st.button("Retrain both policies"):
         with st.spinner("Training..."):
             new_summary = train_both(ARTIFACTS, episodes=12000, seed=42)
+            METRICS.mkdir(parents=True, exist_ok=True)
+            (METRICS / "training_summary.json").write_text(json.dumps(new_summary, indent=2), encoding="utf-8")
         st.success("Policies retrained.")
         st.json(new_summary)
 

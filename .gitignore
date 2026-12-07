@@ -1,7 +1,32 @@
+# Python
 __pycache__/
 *.py[cod]
+*.pyo
+.Python
 .venv/
 venv/
+env/
+
+# Secrets and local environment
 .env
-.streamlit/secrets.toml
+.env.*
+!.env.example
+
+# Editors / OS
+.vscode/
+.idea/
 .DS_Store
+Thumbs.db
+
+# Test and coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Streamlit
+.streamlit/secrets.toml
+
+# Temporary uploads and local runtime files
+tmp/
+temp/
+uploads/

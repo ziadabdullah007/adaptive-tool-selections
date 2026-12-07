@@ -1,80 +1,124 @@
 # Adaptive Tool Selection for Intelligent AI Agents
 
-A no-Docker academic prototype demonstrating adaptive selection among five executable tools using tabular Reinforcement Learning. The project contains an interactive Streamlit demo, offline Q-Learning and SARSA training, a verification agent, evaluation artifacts, and policy explanations.
+Academic research demo for adaptive selection and execution of five tools using tabular Reinforcement Learning. The project includes Q-Learning and SARSA training, a two-agent runtime (Decision Agent + Verification Agent), XAI explanations, evaluation artifacts, and a Streamlit interface.
 
-## What is included
+> **No Docker is used or required.** Run locally with Python, or deploy the Streamlit app to a Python application host.
 
-### Five executable tools
+## 1. Project capabilities
 
-1. **Calculator** — safe arithmetic expression evaluation (no arbitrary Python execution).
-2. **LLM** — connects to a local Ollama server or an OpenAI-compatible chat API.
-3. **CSV Analysis** — reads uploaded CSV files with Pandas and returns a data profile and supported summary calculations.
-4. **Document Q&A** — extracts PDF/DOCX/TXT/MD text and retrieves relevant passages using lightweight lexical retrieval. It does not invent an answer when no relevant passage is found.
-5. **Web Search** — uses Tavily Search API and returns source titles, URLs, and snippets.
+### Executable tools
 
-The Python runtime is used internally by the Calculator and tool implementations. **There is no arbitrary user-code execution or Python sandbox tool.**
+| Tool | Implementation | Purpose |
+|---|---|---|
+| Calculator | Safe AST-based arithmetic | Mathematical calculations without arbitrary Python execution |
+| LLM | Ollama or OpenAI-compatible API | Text generation, explanation, summarization |
+| CSV Analysis | Pandas | CSV profiling and supported summary calculations |
+| Document Q&A | PDF/DOCX/TXT/MD extraction + lexical retrieval | Retrieve relevant document passages for a question |
+| Web Search | Tavily Search API | Search the web and return source titles, URLs, and snippets |
 
-### Agents and RL
+### Agents and learning
 
-- **Decision Agent:** uses a trained tabular policy to select one of the five tools.
-- **Verification Agent:** checks tool success, non-empty output, and execution metadata.
-- **Q-Learning and SARSA:** trained offline with the same task/tool simulator and saved as JSON policies under `artifacts/`.
-- **XAI:** Q-value inspection, state-feature sensitivity, and counterfactual task-kind comparisons.
+- **Decision Agent:** loads a trained policy and selects a tool based on the encoded task state.
+- **Verification Agent:** checks tool success, output presence, and execution metadata.
+- **Q-Learning and SARSA:** train offline in a controlled synthetic task/tool environment. Policies are saved and loaded for online inference.
+- **XAI:** displays Q-values, feature sensitivity, and counterfactual task-kind comparisons for the selected policy state.
 
-The earlier `environment/` and `rl_agent/` folders are retained as the Team 1/Team 2 simulation and benchmark implementation. The `runtime/` package powers the five-tool interactive demo.
+The earlier Team 1 simulation and Team 2 benchmark code are retained under `src/environment/`, `src/rl_agent/`, and `src/shared/`.
 
-## Requirements
+## 2. Folder structure
 
-- Python 3.10 or newer
-- Internet connection only for installing packages, live Web Search, and hosted LLM APIs
-- For local LLM inference: Ollama installed and running separately with a model pulled (e.g. `ollama pull qwen2.5:7b`)
+```text
+adaptive-tool-selection/
+├── app.py                         # Streamlit application entry point
+├── requirements.txt               # Python dependencies
+├── .env.example                   # Environment-variable template (no secrets)
+├── README.md                      # Setup and usage guide
+│
+├── src/                           # Application and research source code
+│   ├── runtime/                    # Live agents, tools, RL policies, XAI, verification
+│   ├── environment/                # Team 1 RL environment and task generator
+│   ├── rl_agent/                   # Team 2 RL algorithms, baselines and evaluation
+│   └── shared/                     # Shared schemas, constants and simulation config
+│
+├── scripts/                       # Repeatable command-line entry points
+│   ├── train_runtime.py            # Train Q-Learning and SARSA for live demo
+│   ├── evaluate_runtime.py         # Held-out evaluation and algorithm comparison
+│   └── team1_smoke_demo.py         # Team 1 environment smoke example
+│
+├── artifacts/                     # Generated model and metric artifacts
+│   ├── models/                     # Saved Q-Learning and SARSA policies
+│   └── metrics/                    # Training summary and runtime comparison metrics
+│
+├── reports/                       # Existing Team 2 experiment outputs and plots
+│   └── team2_benchmark/
+│
+├── docs/                           # Project documentation and team reports
+│   ├── architecture/
+│   └── team_reports/
+│
+└── tests/                          # Unit tests for environment, RL and runtime
+```
 
-## Setup — Windows PowerShell (no Docker)
+## 3. Requirements
+
+- Python 3.10+
+- Windows PowerShell, macOS Terminal, or Linux shell
+- Internet access for package installation, live web search, and hosted LLM APIs
+- Optional: Ollama installed and running separately for local LLM inference
+
+## 4. Setup on Windows (PowerShell)
+
+Run commands from the project root (the folder containing `app.py`):
 
 ```powershell
-# 1. Open the project folder
-cd adaptive-tool-selection
-
-# 2. Create and activate a virtual environment
 py -3.11 -m venv .venv
 .venv\Scripts\Activate.ps1
-
-# 3. Install dependencies
 python -m pip install --upgrade pip
 pip install -r requirements.txt
+```
 
-# 4. Train both RL policies (offline; done once or when retraining)
-python train_runtime.py --episodes 12000 --seed 42 --out artifacts
+## 5. Train and evaluate the RL policies
 
-# 5. Generate held-out policy comparison metrics
-python evaluate_runtime.py
+Training is performed offline. It is not repeated for every user request.
 
-# 6. Run the interactive web demo
+```powershell
+python scripts/train_runtime.py --episodes 12000 --seed 42
+python scripts/evaluate_runtime.py
+```
+
+Outputs:
+
+- `artifacts/models/q_learning_policy.json`
+- `artifacts/models/sarsa_policy.json`
+- `artifacts/metrics/training_summary.json`
+- `artifacts/metrics/algorithm_comparison.json`
+- `artifacts/metrics/algorithm_comparison.csv`
+
+## 6. Run the application
+
+```powershell
 streamlit run app.py
 ```
 
-Then open the local URL printed by Streamlit (usually `http://localhost:8501`).
+Streamlit prints a local URL, normally `http://localhost:8501`.
 
-## Configure the LLM tool
+## 7. Configure optional external services
 
-### Option A — Ollama
+### Ollama (local model)
 
-Start Ollama and pull a model:
+Install and start Ollama separately, then pull a model:
 
 ```powershell
 ollama pull qwen2.5:7b
-```
-
-Set environment variables before launching Streamlit:
-
-```powershell
 $env:LLM_PROVIDER="ollama"
 $env:OLLAMA_BASE_URL="http://localhost:11434"
 $env:OLLAMA_MODEL="qwen2.5:7b"
 streamlit run app.py
 ```
 
-### Option B — OpenAI-compatible API
+### OpenAI-compatible API
+
+Set credentials in the terminal or deployment secrets. Do not commit keys or place them in frontend code:
 
 ```powershell
 $env:LLM_PROVIDER="openai_compatible"
@@ -84,81 +128,51 @@ $env:LLM_MODEL="gpt-4o-mini"
 streamlit run app.py
 ```
 
-Never commit API keys to Git or put them in frontend code.
-
-## Configure Web Search
-
-Get a Tavily API key and set it in the terminal before starting the app:
+### Web Search
 
 ```powershell
 $env:TAVILY_API_KEY="YOUR_TAVILY_API_KEY"
 streamlit run app.py
 ```
 
-Web Search requires this key. Other local tools work without it.
+Calculator and CSV/document tools can be used without LLM or Web Search credentials.
 
-## Training and evaluation commands
-
-```powershell
-python train_runtime.py --episodes 12000 --seed 42 --out artifacts
-python evaluate_runtime.py
-```
-
-Training is offline and does not run for each user request. The web app loads the saved JSON policy for inference. `artifacts/algorithm_comparison.json` and `.csv` contain held-out synthetic evaluation metrics for Q-Learning, SARSA, and a random baseline.
-
-The original Team 2 simulation can also be reproduced separately:
-
-```powershell
-python -m unittest discover -s tests -v
-python -m rl_agent.train --episodes 5000 --seed 42 --out results
-python -m rl_agent.evaluate --tasks-per-category 50 --seeds 5 --q-table results/q_table.json --out results
-```
-
-## Project structure
-
-```text
-adaptive-tool-selection/
-├── app.py                         # Streamlit web interface
-├── train_runtime.py               # Train Q-Learning and SARSA policies
-├── evaluate_runtime.py            # Held-out policy comparison
-├── runtime/
-│   ├── agent.py                   # Decision agent and task routing
-│   ├── tool_registry.py            # Five real tool implementations
-│   ├── rl_training.py              # Q-Learning and SARSA policies
-│   ├── verification.py             # Verification agent
-│   └── explainability.py           # Feature sensitivity and counterfactuals
-├── artifacts/                      # Trained policies and evaluation outputs
-├── environment/                    # Team 1 simulation environment
-├── rl_agent/                       # Team 2 Q-Learning benchmark implementation
-├── results/                        # Existing benchmark results and plots
-├── shared/                         # Shared simulation schemas/configuration
-└── tests/                          # Unit tests
-```
-
-## Important scope and limitations
-
-- This is an academic demo, not a commercial multi-user SaaS product.
-- The current interactive task parser is intentionally lightweight: file extension identifies CSV/document tasks; simple text patterns identify calculation/web tasks; other text tasks route to the LLM.
-- The five-tool runtime policy is trained on a controlled synthetic task/tool environment. Report the synthetic nature of these experiments honestly; it is not evidence of universal performance on arbitrary user requests.
-- Document retrieval is lightweight lexical retrieval, not a production vector database. The tool returns supporting passages and does not fabricate citations.
-- CSV analysis currently provides safe profiling and supported summaries, not arbitrary SQL or Python execution.
-- Web Search needs Tavily credentials; LLM needs Ollama or an API provider.
-- For a hosted demo, deploy the Streamlit app on a Python app host and configure secrets/environment variables there. No Docker is required.
-
-## Tests
+## 8. Run tests
 
 ```powershell
 python -m unittest discover -s tests -v
 ```
 
-### Current runtime evaluation snapshot
+Run the original Team 1 environment example:
 
-With the included 12,000-episode policies and a held-out 1,000-episode stochastic synthetic evaluation (seed 2026):
+```powershell
+python scripts/team1_smoke_demo.py
+```
 
-| Policy | Task success rate | Average cumulative reward | Average tool calls |
-|---|---:|---:|---:|
-| Q-Learning | 99.3% | 16.028 | 1.086 |
-| SARSA | 99.3% | 16.028 | 1.086 |
-| Random baseline | 48.0% | -17.679 | 2.482 |
+Re-run the original Team 2 simulation benchmark if required:
 
-These numbers are reproduced in `artifacts/algorithm_comparison.json` and `artifacts/algorithm_comparison.csv`. Q-Learning and SARSA reached the same greedy decisions on this compact task/state design; equal metrics are a valid observed outcome, not evidence that the algorithms are identical. All figures are limited to the synthetic benchmark described above.
+```powershell
+python -m rl_agent.train --episodes 5000 --seed 42 --out reports/team2_benchmark
+python -m rl_agent.evaluate --tasks-per-category 50 --seeds 5 --q-table reports/team2_benchmark/q_table.json --out reports/team2_benchmark
+```
+
+For these module commands, set the source folder on the Python path first:
+
+```powershell
+$env:PYTHONPATH = "src"
+```
+
+## 9. Deployment (no Docker)
+
+Deploy `app.py` as a Python/Streamlit application. Install dependencies from `requirements.txt`, include the `src/`, `artifacts/`, and `app.py` files, and configure optional API credentials through the host's secrets/environment-variable settings. The saved policies are loaded for inference; training can be run separately using `scripts/train_runtime.py`.
+
+For a temporary academic demo, local SQLite or persistent storage is not required by the current app. If the hosting provider uses ephemeral storage, do not rely on uploaded temporary files surviving after a request or app restart.
+
+## 10. Research limitations (report honestly)
+
+- The runtime policy is trained on a controlled synthetic task/tool simulator. Its metrics describe that benchmark, not universal performance on arbitrary user requests.
+- The current live task-kind inference is lightweight and rule-based; the RL policy selects among tools after the task state is encoded. This limitation should be stated in the report and addressed in future work if a richer state representation is implemented.
+- Document Q&A currently uses lexical passage retrieval rather than a full embedding/vector RAG pipeline.
+- CSV Analysis supports safe profiling and predefined summaries; it does not execute arbitrary SQL or Python supplied by users.
+- Web Search requires a Tavily API key. The LLM tool requires Ollama or a compatible API.
+- The app is an academic demonstration, not a commercial multi-user service.

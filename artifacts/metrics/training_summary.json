@@ -1,0 +1,12 @@
+{
+  "q_learning": {
+    "episodes": 12000,
+    "visited_states": 55,
+    "training_epsilon": 0.02
+  },
+  "sarsa": {
+    "episodes": 12000,
+    "visited_states": 55,
+    "training_epsilon": 0.02
+  }
+}
