@@ -4,32 +4,32 @@
       "learned": {
         "overall": {
           "success": [
-            0.63,
+            1.0,
             0.0
           ],
           "return": [
-            -27.048800000000018,
-            0.4791919865774054
+            112.5392,
+            2.1997710244477697
           ],
           "cost": [
-            1.5993999999999997,
-            0.013484806264830063
+            0.8625,
+            0.05734457254178464
           ],
           "time": [
-            2.7854,
-            0.02518809242479472
+            1.5969,
+            0.10555301985258397
           ],
           "steps": [
-            8.366,
-            0.028530685235374137
+            2.986,
+            0.13730986854556376
           ],
           "invalid": [
-            0,
-            0.0
+            0.042,
+            0.0342928563989645
           ],
           "failure_incomplete": [
-            3.76,
-            0.020000000000000018
+            0.42000000000000004,
+            0.14477568856683087
           ]
         },
         "categories": {
@@ -65,32 +65,32 @@
           },
           "information_retrieval": {
             "success": [
-              0.52,
+              1.0,
               0.0
             ],
             "return": [
-              -70.96800000000002,
-              1.1941591183757712
+              97.4368,
+              3.081443194349038
             ],
             "cost": [
-              2.0567999999999995,
-              0.041349244249441926
+              1.1408,
+              0.08652028663845261
             ],
             "time": [
-              3.5680000000000005,
-              0.07771743691090176
+              2.1416,
+              0.16309212120761693
             ],
             "steps": [
-              10.296,
-              0.055713553108736644
+              2.608,
+              0.17186040847152667
             ],
             "invalid": [
               0,
               0.0
             ],
             "failure_incomplete": [
-              4.936,
-              0.05571355310873646
+              0.608,
+              0.1718604084715267
             ]
           },
           "structured_query": {
@@ -125,32 +125,32 @@
           },
           "multi_step": {
             "success": [
-              0.0,
+              1.0,
               0.0
             ],
             "return": [
-              -268.20000000000005,
-              0.0
+              121.74719999999999,
+              9.706375768534823
             ],
             "cost": [
-              3.7999999999999994,
-              0.0
+              1.7684000000000002,
+              0.25300561258596604
             ],
             "time": [
-              6.6000000000000005,
-              0.0
+              3.2724,
+              0.46812374432408344
             ],
             "steps": [
-              19,
-              0.0
+              5.168,
+              0.5830403073544744
             ],
             "invalid": [
-              0,
-              0.0
+              0.168,
+              0.137171425595858
             ],
             "failure_incomplete": [
-              10,
-              0.0
+              0.968,
+              0.6080263152199912
             ]
           }
         }
@@ -622,32 +622,32 @@
       "learned": {
         "overall": {
           "success": [
-            0.998,
-            0.0024494897427831805
+            1.0,
+            0.0
           ],
           "return": [
-            116.3292,
-            1.3247554340330117
+            114.7212,
+            0.7552338445806024
           ],
           "cost": [
-            0.5854,
-            0.014722092242612783
+            0.8151,
+            0.01864242473499623
           ],
           "time": [
-            1.0393999999999999,
-            0.027083943582868433
+            1.5039,
+            0.03512748211870593
           ],
           "steps": [
-            2.983,
-            0.08176796438703868
+            2.887,
+            0.05344155686354948
           ],
           "invalid": [
-            0.092,
-            0.08158431221748456
+            0,
+            0.0
           ],
           "failure_incomplete": [
-            0.327,
-            0.022934689882359426
+            0.331,
+            0.04211887937730537
           ]
         },
         "categories": {
@@ -683,32 +683,32 @@
           },
           "information_retrieval": {
             "success": [
-              0.992,
-              0.009797958971132722
+              1.0,
+              0.0
             ],
             "return": [
-              97.168,
-              4.224487093127401
+              97.4368,
+              3.081443194349038
             ],
             "cost": [
-              0.8692,
-              0.10103939825632377
+              1.1408,
+              0.08652028663845261
             ],
             "time": [
-              1.554,
-              0.18539902912367157
+              2.1416,
+              0.16309212120761693
             ],
             "steps": [
-              2.944,
-              0.22992172581119857
+              2.608,
+              0.17186040847152667
             ],
             "invalid": [
-              0.048,
-              0.058787753826796275
+              0,
+              0.0
             ],
             "failure_incomplete": [
-              0.852,
-              0.1755448660599335
+              0.608,
+              0.1718604084715267
             ]
           },
           "structured_query": {
@@ -747,28 +747,28 @@
               0.0
             ],
             "return": [
-              137.176,
-              5.622731578156651
+              130.4752,
+              1.3066608435244322
             ],
             "cost": [
-              0.9316000000000001,
-              0.030708956348270804
+              1.5788,
+              0.034884953776664264
             ],
             "time": [
-              1.63,
-              0.05419963099505388
+              2.9004,
+              0.06307329070216652
             ],
             "steps": [
-              4.82,
-              0.37094473981982823
+              4.772,
+              0.10166612021711058
             ],
             "invalid": [
-              0.32,
-              0.30880414504990056
+              0,
+              0.0
             ],
             "failure_incomplete": [
-              0.35200000000000004,
-              0.07652450587883596
+              0.612,
+              0.056000000000000015
             ]
           }
         }
@@ -1240,51 +1240,70 @@
   "robustness": [
     {
       "scenario": "default",
-      "query_word_count_bucket": "short",
-      "lookup_tool": "web_search",
-      "retriever_q": 44.87949260263308,
-      "web_search_q": 51.353075097092685,
+      "lookup_attempt": "first",
+      "failed_lookup_tools": [],
+      "lookup_tool": "retriever",
+      "retriever_q": 63.0,
+      "web_search_q": 51.9,
       "selection_scope": "retriever_vs_web_search"
     },
     {
       "scenario": "default",
-      "query_word_count_bucket": "long",
-      "lookup_tool": "retriever",
-      "retriever_q": 95.18149936537253,
-      "web_search_q": 71.18766250128658,
+      "lookup_attempt": "after_failures",
+      "failed_lookup_tools": [
+        "retriever"
+      ],
+      "lookup_tool": "web_search",
+      "retriever_q": 53.02357320145684,
+      "web_search_q": 91.38140947872267,
       "selection_scope": "retriever_vs_web_search"
     },
     {
       "scenario": "unreliable_retriever",
-      "query_word_count_bucket": "short",
+      "lookup_attempt": "first",
+      "failed_lookup_tools": [],
       "lookup_tool": "web_search",
-      "retriever_q": 36.68650309530486,
-      "web_search_q": 75.7270483283379,
+      "retriever_q": 47.9,
+      "web_search_q": 92.5,
       "selection_scope": "retriever_vs_web_search"
     },
     {
       "scenario": "unreliable_retriever",
-      "query_word_count_bucket": "long",
+      "lookup_attempt": "after_failures",
+      "failed_lookup_tools": [
+        "retriever"
+      ],
       "lookup_tool": "web_search",
-      "retriever_q": 47.67019969675415,
-      "web_search_q": 68.42710393981305,
+      "retriever_q": 22.245732318270473,
+      "web_search_q": 69.02642449324786,
       "selection_scope": "retriever_vs_web_search"
     },
     {
       "scenario": "expensive_web_search",
-      "query_word_count_bucket": "short",
+      "lookup_attempt": "first",
+      "failed_lookup_tools": [],
       "lookup_tool": "retriever",
-      "retriever_q": -28.61639255016236,
-      "web_search_q": -47.051797424251205,
+      "retriever_q": 19.9,
+      "web_search_q": -18.6,
       "selection_scope": "retriever_vs_web_search"
     },
     {
       "scenario": "expensive_web_search",
-      "query_word_count_bucket": "long",
-      "lookup_tool": "retriever",
-      "retriever_q": 100.02668029866521,
-      "web_search_q": 12.452190614054306,
+      "lookup_attempt": "after_failures",
+      "failed_lookup_tools": [
+        "retriever"
+      ],
+      "lookup_tool": "web_search",
+      "retriever_q": -35.22806963638349,
+      "web_search_q": -27.929132284245004,
       "selection_scope": "retriever_vs_web_search"
     }
-  ]
+  ],
+  "training_statistics": {
+    "visited_states": 84,
+    "stored_states": 84,
+    "state_coverage": 1.0,
+    "visited_state_actions": 233,
+    "action_coverage": 0.34672619047619047
+  }
 }

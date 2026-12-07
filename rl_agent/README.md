@@ -15,8 +15,10 @@ The standard reward defaults to cost penalty 10 and time penalty 2. Override wit
 ## State encoding
 
 `encode_state(state, subtask_hint, retries_used)` returns:
-`(subtask_kind, query_word_count_bucket, budget_bucket, uncertainty_bucket, last_reason, last_failed_tool, retries_used)`.
-It intentionally omits category/progress and query content so subtask decisions transfer across task categories and multi-step orderings. Hint keys map to `math`, `lookup`, `structured`, or `none`; lookup word count is bucketed as short or long. A failed/incomplete/incorrect result records the tool name so the agent can learn to switch tools after an unsuccessful attempt. Raw task IDs, operands, query text, keys, expected tools, and expected answers are never encoded.
+`(subtask_kind, budget_bucket, uncertainty_bucket, last_reason, failed_lookup_tools, retries_used)`.
+It intentionally omits category/progress and query content so subtask decisions transfer across task categories and multi-step orderings. Hint keys map to `math`, `lookup`, `structured`, or `none`. The failed lookup-tool set is collected from outcomes since the latest correct result and resets at the next subtask. Raw task IDs, operands, query text, keys, expected tools, and expected answers are never encoded.
+
+Training oversamples the existing information-retrieval category (40% of episodes) so web-only train fixtures produce observable retriever misses. `results/training_stats.json` records category exposure, lookup failures, and Q-table state/action coverage.
 
 ## Actions
 

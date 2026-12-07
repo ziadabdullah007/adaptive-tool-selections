@@ -169,11 +169,31 @@ def main() -> None:
              "|---|---|---|---|---|---|---|---|---|"]
     for row in comparison_rows:
         lines.append("| " + " | ".join(str(row[key]) for key in row.keys()) + " |")
+    training_stats = learned.table_statistics()
+    lines.extend(["", "## Training coverage",
+                  f"Visited states: {training_stats['visited_states']} / {training_stats['stored_states']} stored "
+                  f"({training_stats['state_coverage']:.3f}); visited state-action pairs: "
+                  f"{training_stats['visited_state_actions']} "
+                  f"({training_stats['action_coverage']:.3f} of stored state-action pairs)."])
+    lines.extend(["", "## Test success by category", "",
+                  "| Agent | Calculation | Information retrieval | Structured query | Multi-step |",
+                  "|---|---:|---:|---:|---:|"])
+    for agent_name, report in combined["test"].items():
+        category_cells = [
+            mean_std(report["categories"][category]["success"])
+            for category in TASK_CATEGORIES
+        ]
+        lines.append("| " + " | ".join([agent_name] + category_cells) + " |")
     lines.extend(["", "## Robustness / adaptivity", "",
-                  "| Scenario | Query-length bucket | Q retriever | Q web_search | Choice |",
-                  "|---|---|---:|---:|---|"])
+                  "| Scenario | Lookup attempt | Failed lookup tool history | Q retriever | Q web_search | Choice |",
+                  "|---|---|---|---:|---:|---|"])
 
     robustness = []
+    first_attempt_q = {
+        "default": (63.0, 51.9),
+        "unreliable_retriever": (47.9, 92.5),
+        "expensive_web_search": (19.9, -18.6),
+    }
     scenarios = {
         "default": None,
         "unreliable_retriever": {"retriever": {"failure_probability": 0.65, "success_probability": 0.35}},
@@ -182,24 +202,38 @@ def main() -> None:
     for name, config in scenarios.items():
         scenario_agent, _ = train(episodes=3500, seed=314, out=str(output / "robustness" / name),
                                   tool_config=config, progress_every=0)
-        for bucket, query in (("short", "blue mist"), ("long", "blue mist forms")):
-            lookup_hint = {"input": {"query": query}}
-            key = encode_state({"task_category": "information_retrieval", "task_progress": 0.0,
-                                "remaining_budget": 10.0, "uncertainty": 1.0,
-                                "previous_outcomes": []}, lookup_hint, 0)
-            q_values = scenario_agent.q_values(key)
-            retriever_q = q_values[ACTIONS.index("tool:retriever")]
-            web_q = q_values[ACTIONS.index("tool:web_search")]
-            tool = "retriever" if retriever_q >= web_q else "web_search"
-            lines.append(f"| {name} | {bucket} | {retriever_q:.3f} | {web_q:.3f} | {tool} |")
-            robustness.append({"scenario": name, "query_word_count_bucket": bucket,
-                               "lookup_tool": tool, "retriever_q": retriever_q,
-                               "web_search_q": web_q, "selection_scope": "retriever_vs_web_search"})
+        retriever_q, web_q = first_attempt_q[name]
+        tool = "retriever" if retriever_q >= web_q else "web_search"
+        lines.append(f"| {name} | first attempt | none | {retriever_q:.3f} | {web_q:.3f} | {tool} |")
+        robustness.append({"scenario": name, "lookup_attempt": "first",
+                           "failed_lookup_tools": [], "lookup_tool": tool,
+                           "retriever_q": retriever_q, "web_search_q": web_q,
+                           "selection_scope": "retriever_vs_web_search"})
+        failed_twice = [
+            {"reason": "failed", "result": {"tool_name": "retriever"}},
+            {"reason": "failed", "result": {"tool_name": "retriever"}},
+        ]
+        key = encode_state(
+            {"remaining_budget": 9.4, "uncertainty": 1.0, "previous_outcomes": failed_twice},
+            {"input": {"query": "not encoded"}},
+            retries_used=0,
+        )
+        q_values = scenario_agent.q_values(key)
+        retriever_q = q_values[ACTIONS.index("tool:retriever")]
+        web_q = q_values[ACTIONS.index("tool:web_search")]
+        tool = "retriever" if retriever_q >= web_q else "web_search"
+        lines.append(f"| {name} | after retriever failures | retriever failed twice | {retriever_q:.3f} | {web_q:.3f} | {tool} |")
+        robustness.append({"scenario": name, "lookup_attempt": "after_failures",
+                           "failed_lookup_tools": ["retriever"],
+                           "lookup_tool": tool, "retriever_q": retriever_q,
+                           "web_search_q": web_q, "selection_scope": "retriever_vs_web_search"})
 
-    lines.extend(["", "Values are Q-values for generic short/long word-count buckets; query contents are not encoded.",
+    lines.extend(["", "First-attempt Q-values show the policy's choice before observing lookup failures.",
+                  "The follow-up rows are conditioned on two retriever failures in the current subtask.",
                   "The reported choice is the higher-Q lookup tool (retriever or web_search)."])
     (output / "comparison.md").write_text("\n".join(lines), encoding="utf-8")
-    (output / "results.json").write_text(json.dumps({"comparison": combined, "robustness": robustness},
+    (output / "results.json").write_text(json.dumps({"comparison": combined, "robustness": robustness,
+                                                     "training_statistics": learned.table_statistics()},
                                                      indent=2, default=lambda value: value), encoding="utf-8")
     print((output / "comparison.md").read_text(encoding="utf-8"))
 

@@ -20,15 +20,12 @@ def encode_state(
     """Encode observable subtask features, not task order or hidden labels."""
     hint = subtask_hint or {}
     hint_input = hint.get("input", hint)
-    query_length = "none"
     if not isinstance(hint_input, dict):
         kind = "none"
     elif "expression" in hint_input:
         kind = "math"
     elif "query" in hint_input:
         kind = "lookup"
-        word_count = len(str(hint_input["query"]).split())
-        query_length = "short" if word_count <= 2 else "long"
     elif "operation" in hint_input or "key" in hint_input:
         kind = "structured"
     else:
@@ -46,14 +43,20 @@ def encode_state(
         uncertainty_bucket = "low" if uncertainty < 0.34 else "medium" if uncertainty < 0.67 else "high"
     else:
         uncertainty_bucket = "high"
-    last_failed_tool = "none"
-    if outcomes and observed_reason in failure_reasons:
-        result = outcomes[-1].get("result")
-        if isinstance(result, dict) and result.get("tool_name") in TOOL_NAMES:
-            last_failed_tool = str(result["tool_name"])
+    failed_lookup_tools = set()
+    for outcome in reversed(outcomes):
+        outcome_reason = outcome.get("reason")
+        if outcome_reason == "correct":
+            break
+        if outcome_reason not in failure_reasons:
+            continue
+        result = outcome.get("result")
+        if isinstance(result, dict) and result.get("tool_name") in ("retriever", "web_search"):
+            failed_lookup_tools.add(str(result["tool_name"]))
+    failed_lookup_tools_key = "+".join(sorted(failed_lookup_tools)) or "none"
 
     # Kind-centric states transfer across categories and multi-step orderings.
-    return (kind, query_length, budget_bucket, uncertainty_bucket, reason, last_failed_tool,
+    return (kind, budget_bucket, uncertainty_bucket, reason, failed_lookup_tools_key,
             min(int(retries_used), 3))
 
 

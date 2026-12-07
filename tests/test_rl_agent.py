@@ -30,7 +30,7 @@ class RLAgentTests(unittest.TestCase):
         hint = {"input": {"expression": "2 * 3"}}
         key = encode_state(self.state(), hint, 0)
         self.assertEqual(key, encode_state(self.state(), copy.deepcopy(hint), 0))
-        self.assertEqual(len(key), 7)
+        self.assertEqual(len(key), 6)
         leaked = copy.deepcopy(self.state())
         leaked["task_id"] = 999
         leaked["previous_outcomes"] = [{"reason": "none", "expected_tool": "calculator",
@@ -63,16 +63,44 @@ class RLAgentTests(unittest.TestCase):
         self.assertEqual(encode_state(train_state, demo_lookup, 0),
                          encode_state(train_state, unrelated_query, 0))
         long_query = {"input": {"query": "a much longer query phrase"}}
-        self.assertNotEqual(encode_state(train_state, demo_lookup, 0),
-                            encode_state(train_state, long_query, 0))
+        self.assertEqual(encode_state(train_state, demo_lookup, 0),
+                         encode_state(train_state, long_query, 0))
         failed_state = copy.deepcopy(train_state)
         failed_state["previous_outcomes"] = [
+            {"reason": "failed", "result": {"tool_name": "retriever"}},
             {"reason": "incorrect", "result": {"tool_name": "retriever"},
-             "expected_tool": "web_search", "expected": "hidden"}
+             "expected_tool": "web_search", "expected": "hidden"},
         ]
         failed_key = encode_state(failed_state, lookup, 0)
         self.assertEqual(failed_key[-2], "retriever")
         self.assertNotEqual(encode_state(train_state, lookup, 0), failed_key)
+        failed_state["previous_outcomes"].append(
+            {"reason": "correct", "result": {"tool_name": "web_search"}}
+        )
+        self.assertEqual(encode_state(failed_state, lookup, 0)[-2], "none")
+
+    def test_second_failure_prompts_greedy_lookup_switch(self):
+        state = self.state()
+        state["previous_outcomes"] = [
+            {"reason": "failed", "result": {"tool_name": "retriever"}},
+            {"reason": "incorrect", "result": {"tool_name": "retriever"}},
+        ]
+        hint = {"input": {"query": "unrelated query contents"}}
+        key = encode_state(state, hint, 0)
+        agent = QLearningAgent(len(ACTIONS), epsilon_start=0.0, epsilon_min=0.0, seed=3)
+        agent.q_values(key)[ACTIONS.index("tool:web_search")] = 5.0
+        action, _ = Policy(agent).act(state, hint)
+        self.assertEqual(action["tool_name"], "web_search")
+
+    def test_q_table_state_coverage_statistics(self):
+        agent = QLearningAgent(2, seed=1)
+        agent.select_action(("one",), explore=False)
+        agent.q_values(("next",))
+        stats = agent.table_statistics()
+        self.assertEqual(stats["visited_states"], 1)
+        self.assertEqual(stats["stored_states"], 2)
+        self.assertEqual(stats["state_coverage"], 0.5)
+        self.assertLessEqual(stats["action_coverage"], 1.0)
 
     def test_q_update_and_terminal(self):
         agent = QLearningAgent(2, alpha=0.5, gamma=0.9, epsilon_start=0.0, seed=1)
@@ -114,6 +142,14 @@ class RLAgentTests(unittest.TestCase):
             _, log1 = train(episodes=100, seed=17, out=d1, progress_every=0)
             _, log2 = train(episodes=100, seed=17, out=d2, progress_every=0)
             self.assertEqual(log1, log2)
+
+    def test_training_mix_exposes_lookup_failures(self):
+        import json
+        with tempfile.TemporaryDirectory() as directory:
+            train(episodes=500, seed=42, out=directory, progress_every=0)
+            stats = json.loads((Path(directory) / "training_stats.json").read_text(encoding="utf-8"))
+        self.assertGreater(stats["category_counts"]["information_retrieval"], 0)
+        self.assertGreater(stats["lookup_failures"]["retriever"], 0)
 
     def test_reward_properties(self):
         complete = {"correct": True, "task_success": True, "execution_cost": 0.1,

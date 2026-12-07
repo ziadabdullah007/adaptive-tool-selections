@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 import random
 from pathlib import Path
 from typing import Dict
@@ -45,9 +46,13 @@ def train(
         lambda info: compute_reward(info, reward_config or RewardConfig())
     )
     log = []
+    category_counts = {category: 0 for category in TASK_CATEGORIES}
+    lookup_failures = {"retriever": 0, "web_search": 0}
+    episode_categories = TASK_CATEGORIES + ("information_retrieval",)
 
     for episode in range(1, episodes + 1):
-        category = TASK_CATEGORIES[rng.randrange(len(TASK_CATEGORIES))]
+        category = episode_categories[rng.randrange(len(episode_categories))]
+        category_counts[category] += 1
         episode_seed = seed * 100000 + episode
         env = Environment(seed=episode_seed, tool_config=tool_config, reward_fn=reward_fn)
         state = env.reset(category=category, split="train")
@@ -77,6 +82,11 @@ def train(
             episode_return += reward
             episode_cost += float(info["execution_cost"])
             episode_time += float(info["execution_time"])
+            result = info.get("result")
+            if (info.get("reason") in ("failed", "incomplete", "incorrect")
+                    and isinstance(result, dict)
+                    and result.get("tool_name") in lookup_failures):
+                lookup_failures[str(result["tool_name"])] += 1
             steps += 1
             state = next_state
             if done:
@@ -101,6 +111,13 @@ def train(
         writer = csv.DictWriter(handle, fieldnames=["episode", "return", "success", "cost", "time", "steps", "epsilon"])
         writer.writeheader()
         writer.writerows(log)
+    stats = agent.table_statistics()
+    stats.update({
+        "episodes": episodes,
+        "category_counts": category_counts,
+        "lookup_failures": lookup_failures,
+    })
+    (output / "training_stats.json").write_text(json.dumps(stats, indent=2), encoding="utf-8")
 
     try:
         import matplotlib.pyplot as plt
