@@ -1,42 +1,20 @@
-# Team 1 Audit
+# Team 1 Environment Audit (Historical Handoff Review)
 
-Audit commands:
+This document records the review of the original Team 1 simulation environment before the interactive runtime was added. It is retained as development history; it is not a complete audit of the final five-tool application.
 
-- `python -m unittest discover -s tests -v`: 10 tests passed.
-- `python main.py`: ran successfully. The final multi-step call was incomplete and the stop was premature.
+## Original simulation audit
 
-| Requirement | Status | Evidence |
-|---|---|---|
-| reset/step contract | PASS | [environment/environment.py](/D:/F%20C%20U%20L%20univeristy/University/Level%204/Reinforcement-Learning/Project/team%20Sara/adaptive-tool-selection/environment/environment.py) reset and step |
-| four configurable tools | PASS | tool files plus [shared/config.py](/D:/F%20C%20U%20L%20univeristy/University/Level%204/Reinforcement-Learning/Project/team%20Sara/adaptive-tool-selection/shared/config.py) |
-| four categories/train-test split | PASS | [environment/task_generator.py](/D:/F%20C%20U%20L%20univeristy/University/Level%204/Reinforcement-Learning/Project/team%20Sara/adaptive-tool-selection/environment/task_generator.py) |
-| state transitions/progress | PASS | step advances index and task_progress only on correct results |
-| failure/incomplete simulation | PASS | tests for failure and incomplete outputs |
-| unit tests | PASS | [tests/test_environment.py](/D:/F%20C%20U%20L%20univeristy/University/Level%204/Reinforcement-Learning/Project/team%20Sara/adaptive-tool-selection/tests/test_environment.py) |
-| usage example | PASS | [main.py](/D:/F%20C%20U%20L%20univeristy/University/Level%204/Reinforcement-Learning/Project/team%20Sara/adaptive-tool-selection/main.py) |
-| README | PASS | [README.md](/D:/F%20C%20U%20L%20univeristy/University/Level%204/Reinforcement-Learning/Project/team%20Sara/adaptive-tool-selection/README.md) |
-| invalid-action handling | PASS | invalid reason and budget handling |
+- `python -m unittest discover -s tests -v`: original Team 1/Team 2 tests passed at the time of review.
+- `python main.py`: smoke example ran.
+- Environment reset/step contract is implemented in [`environment/environment.py`](../environment/environment.py).
+- The original simulation uses four synthetic tools and generated task fixtures. It does not call real web, LLM, CSV, or document services.
 
-## Specific findings
+## Original handoff findings
 
-- **LEAK:** `info["expected_tool"]` is appended to `previous_outcomes`, so previous-outcome dictionaries expose it. Team 2 never reads it and never reads task expected fields.
-- **Current subtask signal:** `current_subtask()` has only an `input` dictionary. Its expression/query/operation keys are legitimate observable input shapes and are used to infer `math`, `lookup`, or `structured`.
-- **Wrong-tool correctness:** correctness is based on output and input equality, not tool name. Web search fixtures can answer capital-Egypt and water-formula queries, so a wrong tool can receive a correct result. This removes tool fit as a simple correctness signal and makes cost-aware learning potentially sensitive to reward cost.
-- **Split ordering:** train multi-step order is database, calculator, retriever; test order is web_search, database, calculator. Category and progress alone are insufficient because the kind sequence differs.
-- **Clarify/delegate:** both return `hint=self.current_subtask()` and cost 0.1/0.2, so they provide no additional information.
-- **Edge cases:** step after done raises `RuntimeError`; retry before a previous failure becomes invalid; retry is limited per subtask; stop with all subtasks complete succeeds, otherwise is premature; remaining budget stops incomplete episodes; max_steps stops after the call; step after all subtasks reached stop; same seed/generator setup is reproducible.
-- **Reward injection:** `reward_fn(info)` is active and used in `step()`, with the default reward as a placeholder.
+- The original environment exposed expected-tool diagnostics in outcome information; Team 2's state encoder did not use expected tool or expected answer fields.
+- The original environment checks correctness against generated fixtures. Those fixtures are simulation-only and must not be described as live service evaluation.
+- Reward coefficients were selected by Team 2 because the project specification did not provide fixed coefficients.
 
-## Verdict
+## Final runtime additions
 
-**PARTIAL PASS / one integration caution.** The environment is runnable and test-covered, but `previous_outcomes` leaks expected-tool data, and tool correctness is output-based rather than tool-based. No blocking schema bug or Team 1 change was required.
-
-## Blocking bugs fixed
-
-None.
-
-## Non-blocking suggestions
-
-- Remove expected-tool diagnostics from state history or clearly mark them as Team 1-only diagnostics.
-- Add explicit subtask kind and retry metadata.
-- Clarify whether stop at progress=1 is automatic or requires an explicit stop action.
+The final interactive application is implemented separately under `runtime/` and `app.py`. It adds five executable tools, Q-Learning and SARSA policy artifacts, a Verification Agent, XAI, and a Streamlit interface. See [`FINAL_IMPLEMENTATION.md`](FINAL_IMPLEMENTATION.md) and the root [`README.md`](../README.md).

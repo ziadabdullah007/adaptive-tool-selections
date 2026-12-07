@@ -1,0 +1,23 @@
+{
+  "q_learning": {
+    "episodes": 1000,
+    "task_success_rate": 0.993,
+    "average_cumulative_reward": 16.028100000000002,
+    "average_tool_cost": 0.56745,
+    "average_tool_calls": 1.086
+  },
+  "sarsa": {
+    "episodes": 1000,
+    "task_success_rate": 0.993,
+    "average_cumulative_reward": 16.028100000000002,
+    "average_tool_cost": 0.56745,
+    "average_tool_calls": 1.086
+  },
+  "random_baseline": {
+    "episodes": 1000,
+    "task_success_rate": 0.48,
+    "average_cumulative_reward": -17.6788,
+    "average_tool_cost": 1.2424000000000002,
+    "average_tool_calls": 2.482
+  }
+}
