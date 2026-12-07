@@ -1,16 +1,14 @@
 # Python
 __pycache__/
 *.py[cod]
-*.pyo
-.Python
 .venv/
 venv/
-env/
 
 # Secrets and local environment
 .env
 .env.*
 !.env.example
+backend/.env
 
 # Editors / OS
 .vscode/
@@ -23,10 +21,14 @@ Thumbs.db
 .coverage
 htmlcov/
 
-# Streamlit
-.streamlit/secrets.toml
+# Frontend
+frontend/node_modules/
+frontend/dist/
 
-# Temporary uploads and local runtime files
-tmp/
-temp/
-uploads/
+# Backend uploads
+backend/uploads/
+
+# Locally generated RL policies and evaluation outputs
+artifacts/models/*.json
+artifacts/metrics/*
+!artifacts/.gitkeep

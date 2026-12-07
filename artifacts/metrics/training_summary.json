@@ -1,12 +1,16 @@
 {
   "q_learning": {
-    "episodes": 12000,
-    "visited_states": 55,
-    "training_epsilon": 0.02
+    "episodes": 20000,
+    "visited_states": 304,
+    "final_epsilon": 0.03,
+    "training_success_rate": 0.924,
+    "average_cumulative_reward": 26.6089225
   },
   "sarsa": {
-    "episodes": 12000,
-    "visited_states": 55,
-    "training_epsilon": 0.02
+    "episodes": 20000,
+    "visited_states": 304,
+    "final_epsilon": 0.03,
+    "training_success_rate": 0.92475,
+    "average_cumulative_reward": 26.7944675
   }
 }
