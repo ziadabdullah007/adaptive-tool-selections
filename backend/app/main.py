@@ -10,6 +10,20 @@ app = FastAPI(
     description="Three-agent adaptive tool-selection research prototype",
 )
 
+
+from fastapi.middleware.cors import CORSMiddleware
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "https://adaptive-tool-selection-frontend.onrender.com",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
