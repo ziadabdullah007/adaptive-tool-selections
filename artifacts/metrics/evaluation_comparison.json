@@ -1,0 +1,36 @@
+{
+  "experiment": "Adaptive Tool Selection",
+  "seed": 42,
+  "training_episodes": 20000,
+  "evaluation_episodes": 2000,
+  "training_scenario_seed": 42,
+  "evaluation_scenario_seed": 10042,
+  "algorithms": {
+    "q_learning": {
+      "total_tasks": 2000,
+      "task_success_rate": 0.994,
+      "average_cumulative_reward": 27.8941,
+      "average_tool_cost": 4.5207,
+      "llm_usage_rate": 0.3479,
+      "tasks_using_llm_rate": 0.44,
+      "average_tool_calls": 2.304,
+      "average_llm_calls": 0.8015,
+      "tool_execution_success_rate": 0.8789,
+      "subtask_completion_rate": 0.9946,
+      "early_stop_rate": 0.0005
+    },
+    "sarsa": {
+      "total_tasks": 2000,
+      "task_success_rate": 0.9935,
+      "average_cumulative_reward": 28.0375,
+      "average_tool_cost": 4.8007,
+      "llm_usage_rate": 0.387,
+      "tasks_using_llm_rate": 0.4325,
+      "average_tool_calls": 2.243,
+      "average_llm_calls": 0.868,
+      "tool_execution_success_rate": 0.9028,
+      "subtask_completion_rate": 0.9946,
+      "early_stop_rate": 0.0
+    }
+  }
+}
