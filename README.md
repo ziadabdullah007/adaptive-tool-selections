@@ -143,3 +143,10 @@ The backend test suite includes Planner, Verification, policy loading/selection,
 - RL training/evaluation uses a synthetic environment. Report its results as simulation results, not as real-world performance.
 - The active application is the FastAPI + React implementation under `backend/` and `frontend/`. Superseded Team 1/Team 2 code snapshots, duplicate legacy runtimes, the old Streamlit prototype, and duplicate generated result copies are excluded from this clean package. Historical team reports and the Team 2 benchmark report are retained as research references.
 - No Streamlit or Docker is used by the active application.
+
+
+## Research dashboards
+
+The React workspace now has separate navigation views for Agent Playground, Evaluation, SHAP Insights, and Rule-based Audit. Evaluation reads the saved held-out comparison and training history; it reports success rate, average cumulative reward, average episode length (tool calls per task), and convergence trends. Execution time and hardware resource utilization are marked as uncollected because the current training artifacts do not record them.
+
+SHAP Insights displays per-decision Kernel SHAP contributions to the selected action Q-value, base and predicted Q-values, and the policy Q-value comparison. Rule-based Audit aggregates the actual verification checks from the latest task trace. Both explainability dashboards require a task run in the current browser session.

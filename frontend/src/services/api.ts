@@ -7,3 +7,22 @@ export async function runTask(task:string,algorithm:string,files:File[]):Promise
   return response.json()
 }
 export async function checkHealth(){const r=await fetch(`${API_URL}/health`);return r.ok}
+
+export type EvaluationDashboardData = {
+  comparison: {
+    experiment?: string
+    seed?: number
+    training_episodes?: number
+    evaluation_episodes?: number
+    algorithms: Record<string, Record<string, number>>
+  }
+  training_history: Record<string, Array<Record<string, number | boolean>>>
+}
+export async function getEvaluationDashboard(): Promise<EvaluationDashboardData> {
+  const response = await fetch(`${API_URL}/api/analytics/evaluation`)
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({detail:'Could not load evaluation metrics'}))
+    throw new Error(payload.detail || 'Could not load evaluation metrics')
+  }
+  return response.json()
+}

@@ -1,3 +1,0 @@
-algorithm,episodes,task_success_rate,average_cumulative_reward,average_tool_calls
-q_learning,1000,0.994,31.993899999999996,2.196
-sarsa,1000,0.999,32.330349999999996,2.188

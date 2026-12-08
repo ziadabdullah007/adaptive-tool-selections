@@ -1,9 +1,6 @@
-import {Activity, BrainCircuit} from 'lucide-react'
-export function Sidebar({apiOnline}:{apiOnline:boolean}){
- return <aside className="sidebar">
-  <div className="brand"><div className="brand-mark"><BrainCircuit size={22}/></div><div><b>ADAPTIVE</b><span>TOOL SELECTION</span></div></div>
-  <div className="side-label">WORKSPACE</div>
-  <a className="nav-item active" href="#playground"><Activity size={17}/> Agent Playground</a>
-  <div className="sidebar-bottom"><div className="system-card"><span className={`live-dot ${apiOnline?'':'offline'}`}></span><div><b>Backend API</b><small>{apiOnline?'Connected':'Offline'}</small></div></div><p>Three-agent research prototype · Offline-trained RL policies</p></div>
- </aside>
+import {Activity, BrainCircuit, BarChart3, ShieldCheck} from 'lucide-react'
+export type WorkspaceView = 'playground' | 'evaluation' | 'xai' | 'rules'
+export function Sidebar({apiOnline,activeView,onNavigate}:{apiOnline:boolean;activeView:WorkspaceView;onNavigate:(view:WorkspaceView)=>void}){
+ const items:[WorkspaceView,string,typeof Activity][]=[['playground','Agent Playground',Activity],['evaluation','Evaluation',BarChart3],['xai','SHAP Insights',BrainCircuit],['rules','Rule-based Audit',ShieldCheck]]
+ return <aside className="sidebar"><div className="brand"><div className="brand-mark"><BrainCircuit size={22}/></div><div><b>ADAPTIVE</b><span>TOOL SELECTION</span></div></div><div className="side-label">WORKSPACE</div>{items.map(([view,label,Icon])=><button key={view} type="button" className={`nav-item ${activeView===view?'active':''}`} onClick={()=>onNavigate(view)}><Icon size={17}/>{label}</button>)}<div className="sidebar-bottom"><div className="system-card"><span className={`live-dot ${apiOnline?'':'offline'}`}></span><div><b>Backend API</b><small>{apiOnline?'Connected':'Offline'}</small></div></div><p>Three-agent research prototype · Offline-trained RL policies</p></div></aside>
 }

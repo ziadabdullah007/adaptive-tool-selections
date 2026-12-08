@@ -9,6 +9,7 @@ load_dotenv(ROOT / ".env", override=False)
 load_dotenv(ROOT / "backend" / ".env", override=True)
 
 ARTIFACTS = ROOT / "artifacts" / "models"
+METRICS = ROOT / "artifacts" / "metrics"
 UPLOADS = Path(os.getenv("UPLOAD_DIR", str(Path(tempfile.gettempdir()) / "adaptive_tool_selection_uploads")))
 UPLOADS.mkdir(parents=True, exist_ok=True)
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "openai_compatible")
